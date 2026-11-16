@@ -17,14 +17,14 @@ var SHEET_PREG = '임신';
 
 var NEW_COLS = ['ID', '연번', '가족ID', '관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자',
   '사진파일ID', '사진썸네일', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급',
-  '수료식', '완료일', '수정일시', '수정코드'];
+  '수료식', '완료일', '수정일시', '수정코드', '전도회연결'];
 var PAT_COLS = ['ID', '이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일',
   '사진파일ID', '사진썸네일', '직분', '최근통화', '수정일시', '수정코드', '상황메모기록'];
 var LOG_COLS = ['시간', '구분', '이름', '내용', '코드'];
 
 // 사람이 고칠 수 있는 칸 (나머지는 서버가 관리)
 var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강',
-  '등록심방', '전도회', '목장연결', '목장', '신급', '수료식'];
+  '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결'];
 var PAT_EDITABLE = ['이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일', '직분', '최근통화'];
 var PREG_COLS = ['ID', '이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분', '수정일시', '수정코드', '메모기록'];
 var PREG_EDITABLE = ['이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분'];
@@ -121,7 +121,7 @@ var BULK_NOTES = {
   '성별': '남 또는 여',
   '연생': '1978 처럼 네 자리',
   '등록일': '2026-10-13 처럼 적어요. 비워 두면 오늘 날짜가 들어가요.',
-  '전도회': '4여전도회 처럼 적거나 숫자 4만 적어도 돼요(성별을 보고 붙여요).',
+  '전도회': '비워 두면 나이로 자동 편성돼요(1·2여, 2·3여, 12·13여 나이대는 앱에서 골라요). 4여전도회 또는 숫자 4만 적어도 돼요.',
   '목장': '연결된 목장 이름. 비워 두면 미연결이에요.',
   '신급': '학습, 세례, 입교, 없음 중 하나',
   '1강': '들었으면 날짜나 O 를 적어요. O 는 등록일로 기록돼요. (2강·3강·4강·등록심방·수료식도 같아요)',
@@ -253,7 +253,8 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
       mission = mission + gender + '전도회';
     }
     var mm = /^(\d{1,2})(남|여)전도회$/.exec(mission);
-    if (mission && (!mm || (mm[2] === '남' && +mm[1] > 10) || (mm[2] === '여' && +mm[1] > 15) || +mm[1] < 1)) { errors[r] = '전도회는 1~10남전도회, 1~15여전도회 중에서 적어 주세요.'; return; }
+    if (mission && (!mm || (mm[2] === '남' && +mm[1] > 8) || (mm[2] === '여' && +mm[1] > 13) || +mm[1] < 1)) { errors[r] = '전도회는 1~8남전도회, 1~13여전도회 중에서 적어 주세요.'; return; }
+    if (!mission) mission = autoMission_(gender, p['연생']);
     p['전도회'] = mission;
     var farm = str(it, '목장');
     p['목장'] = farm.slice(0, 40);
@@ -531,7 +532,7 @@ function auth_(token) {
 }
 
 // 새 버전에서 늘어난 칸(수료식, 완료일 등)을 시트에 자동으로 더해요
-var SCHEMA = '8';
+var SCHEMA = '9';
 function migrate_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('schema') === SCHEMA) return;
@@ -543,6 +544,7 @@ function migrate_() {
   ensureBulkSheet_(ss);
   removeSetting_(SETTING_CODE_PAT);
   renamePatientStatus_();
+  fillMissions_();
   props.setProperty('schema', SCHEMA);
 }
 
@@ -729,6 +731,7 @@ function registerNewcomers(token, payload) {
       if (!o['등록일']) o['등록일'] = safe_(common['등록일'] || today_(), 20);
       if (!o['인도자'] && common['인도자']) o['인도자'] = safe_(common['인도자'], 40);
       if (!o['관계']) o['관계'] = members.length === 1 && !existingFamily ? '본인' : '';
+      if (!o['전도회']) o['전도회'] = autoMission_(o['성별'], o['연생']);
       o['수정일시'] = now_();
       o['수정코드'] = ROLE_LABEL[by_(roles, 'newEdit')];
       appendObj_(sh, o);
@@ -1096,4 +1099,36 @@ function saveMemo(token, kind, id, op) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* 전도회 자동 편성 (한국식 나이 = 올해 - 연생 + 1). list 가 하나면 자동, 둘이면 골라야 해요. */
+var MISSION_AGES = {
+  '여': [[25, 40, [1, 2]], [41, 41, [2]], [42, 47, [2, 3]], [48, 49, [3]], [50, 52, [4]], [53, 57, [5]], [58, 60, [6]],
+         [61, 65, [7]], [66, 68, [8]], [69, 70, [9]], [71, 74, [10]], [75, 79, [11]], [80, 82, [12]], [83, 999, [12, 13]]],
+  '남': [[25, 40, [1]], [41, 45, [2]], [46, 54, [3]], [55, 62, [4]], [63, 67, [5]], [68, 72, [6]], [73, 81, [7]], [82, 999, [8]]]
+};
+var MISSION_MAX = { '남': 8, '여': 13 };
+function missionRule(gender, birth, year) {
+  birth = String(birth || '').trim();
+  if (!/^\d{4}$/.test(birth) || !MISSION_AGES[gender]) return { missing: true, list: [] };
+  var age = Number(year) - Number(birth) + 1;
+  var hit = MISSION_AGES[gender].filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
+  if (!hit) return { age: age, list: [] };
+  return { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) };
+}
+
+function autoMission_(gender, birth) {
+  var r = missionRule(gender, birth, Utilities.formatDate(new Date(), TZ, 'yyyy'));
+  return r.list.length === 1 ? r.list[0] : '';
+}
+
+// 전도회가 비어 있는 새가족에게 나이로 정해지는 전도회를 채워요(골라야 하는 나이대는 그대로 둬요).
+function fillMissions_() {
+  var sh = sheet_(SHEET_NEW);
+  if (!sh || sh.getLastRow() < 2) return;
+  readRows_(SHEET_NEW).forEach(function (r) {
+    if (r['전도회']) return;
+    var m = autoMission_(r['성별'], r['연생']);
+    if (m) writeRow_(sh, findRow_(sh, r['ID']), { '전도회': m });
+  });
 }

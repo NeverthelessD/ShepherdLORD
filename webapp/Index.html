@@ -118,6 +118,16 @@ nav.bottom button.on{color:var(--green);font-weight:500}
 #busy{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--green);transform-origin:left;animation:busy 1.2s ease-in-out infinite;z-index:30;display:none}
 #busy.show{display:block}
 @keyframes busy{0%{transform:scaleX(0)}60%{transform:scaleX(.8)}100%{transform:scaleX(1);opacity:0}}
+.mis{display:flex;flex-direction:column;gap:10px}
+.mis-box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.mis-box.pick{border-color:var(--amber-text)}
+.mis-k{font-size:12px;color:var(--sub);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mis-v{font-size:20px;font-weight:700}
+.mis-s{font-size:12.5px;color:var(--sub);line-height:1.6}
+.mis-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mis-two button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:15px}
+.mis-two button.on{background:var(--green);color:var(--on-green);border-color:var(--green);font-weight:600}
+.mis-link{align-self:flex-start;font-size:13px;color:var(--green);text-decoration:underline}
 .memo-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pager{display:flex;align-items:center;gap:2px;font-size:13px;color:var(--sub);white-space:nowrap}
 .pager b{color:var(--text);font-weight:600}
@@ -171,7 +181,7 @@ var S = {
   photo: {}, busy: 0, err: {}, memo: null
 };
 var EDU = ['1강', '2강', '3강', '4강'];
-var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급', '수료식'];
+var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결'];
 var PAT_EDITABLE = ['이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일', '직분', '최근통화'];
 var GRADES = ['학습', '세례', '입교', '없음'];
 var PREG_EDITABLE = ['이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분'];
@@ -241,7 +251,7 @@ function findNew(id) { return newcomers().filter(function (p) { return p.ID === 
 function findPat(id) { return patients().filter(function (p) { return p.ID === id; })[0]; }
 function eduCount(p) { return EDU.filter(function (k) { return p[k]; }).length; }
 function missions(gender) {
-  var n = gender === '남' ? 10 : (gender === '여' ? 15 : 0), out = [];
+  var n = MISSION_MAX[gender] || 0, out = [];
   for (var i = 1; i <= n; i++) out.push(i + gender + '전도회');
   return out;
 }
@@ -261,6 +271,59 @@ function families() {
 }
 function famDone(f) { return f.all.every(function (p) { return !!p['완료일']; }); }
 function famYear(f) { return String(f.head['등록일'] || '').slice(0, 4); }
+/* 전도회 자동 편성 (한국식 나이 = 올해 - 연생 + 1). list 가 하나면 자동, 둘이면 골라야 해요. */
+var MISSION_AGES = {
+  '여': [[25, 40, [1, 2]], [41, 41, [2]], [42, 47, [2, 3]], [48, 49, [3]], [50, 52, [4]], [53, 57, [5]], [58, 60, [6]],
+         [61, 65, [7]], [66, 68, [8]], [69, 70, [9]], [71, 74, [10]], [75, 79, [11]], [80, 82, [12]], [83, 999, [12, 13]]],
+  '남': [[25, 40, [1]], [41, 45, [2]], [46, 54, [3]], [55, 62, [4]], [63, 67, [5]], [68, 72, [6]], [73, 81, [7]], [82, 999, [8]]]
+};
+var MISSION_MAX = { '남': 8, '여': 13 };
+function missionRule(gender, birth, year) {
+  birth = String(birth || '').trim();
+  if (!/^\d{4}$/.test(birth) || !MISSION_AGES[gender]) return { missing: true, list: [] };
+  var age = Number(year) - Number(birth) + 1;
+  var hit = MISSION_AGES[gender].filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
+  if (!hit) return { age: age, list: [] };
+  return { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) };
+}
+function misRule(p) { return missionRule(p['성별'], p['연생'], new Date().getFullYear()); }
+function misNeedsChoice(p) { return !p['전도회'] && misRule(p).list.length > 1; }
+function misUnlinked(p) { return (!!p['전도회'] || misRule(p).list.length > 0) && p['전도회연결'] !== 'Y'; }
+function misChip(p) {
+  if (misNeedsChoice(p)) return '<span class="chip amber" style="font-size:11px;padding:2px 8px">전도회 고르기</span>';
+  if (!p['전도회']) return '';
+  return p['전도회연결'] === 'Y' ? '<span class="chip green" style="font-size:11px;padding:2px 8px">' + esc(p['전도회']) + ' 연결</span>' : '<span class="chip amber" style="font-size:11px;padding:2px 8px">전도회 미연결</span>';
+}
+function misRecalc(d) {
+  if (d.__misManual) return;
+  var r = misRule(d);
+  d['전도회'] = r.list.length === 1 ? r.list[0] : (r.list.indexOf(d['전도회']) >= 0 ? d['전도회'] : '');
+}
+function missionBlock(d) {
+  var r = misRule(d), v = d['전도회'] || '';
+  if (d.__misManual === undefined) d.__misManual = !!v && r.list.indexOf(v) < 0;
+  var who = esc([d['이름'], d['성별'], birthLabel(d['연생'])].filter(String).join(' · '));
+  var h = '<div class="mis" id="misBlock"><span class="field" style="gap:0">전도회</span>';
+  if (d.__misManual) {
+    h += selectField('직접 고른 전도회', '전도회', d['성별'] ? missions(d['성별']) : [], v, '선택') +
+      (r.list.length ? '<button type="button" class="linkbtn mis-link" data-act="misAuto">자동 편성으로 되돌리기</button>' : '');
+  } else if (r.missing) {
+    h += '<div class="mis-box"><span class="mis-s">성별과 연생을 넣으면 나이에 맞춰 저절로 정해져요.</span></div>';
+  } else if (!r.list.length) {
+    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v" style="font-size:17px;color:var(--sub)">해당 없음</span><span class="mis-s">25세부터 전도회에 편성돼요</span></div>' +
+      '<button type="button" class="linkbtn mis-link" data-act="misManual">직접 고르기</button>';
+  } else if (r.list.length === 1) {
+    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v">' + esc(r.list[0]) + '</span><span class="mis-s">' + (d['성별'] === '남' ? '남자 ' : '여자 ') + r.from + (r.to >= 999 ? '세 이상' : '~' + r.to + '세') + '</span></div>' +
+      '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
+  } else {
+    h += '<div class="mis-box pick"><span class="mis-k"><span style="color:var(--amber-text);font-weight:600">' + (v ? '고른 전도회' : '골라 주세요') + '</span><span>' + who + '</span></span>' +
+      '<span class="mis-s">' + r.list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + (d['성별'] === '남' ? '남' : '여') + '전도회 나이대예요. 어느 쪽으로 할지 정해 주세요.</span>' +
+      '<div class="mis-two" role="group" aria-label="전도회 고르기">' + r.list.map(function (x) { return '<button type="button" class="' + (x === v ? 'on' : '') + '" aria-pressed="' + (x === v) + '" data-act="misChoose" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
+      '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
+  }
+  if (v) h += '<label class="check-row">전도회 연결<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:' + (d['전도회연결'] === 'Y' ? 'var(--green-text)' : 'var(--sub)') + '">' + (d['전도회연결'] === 'Y' ? '연결함' : '아직') + '<input type="checkbox" data-ch="misLink"' + (d['전도회연결'] === 'Y' ? ' checked' : '') + '></span></label>';
+  return h + '</div>';
+}
 function personReady(p) { return eduCount(p) === 4 && !!p['수료식'] && p['목장연결'] === 'Y'; }
 function famReady(f) { return f.all.every(personReady); }
 function newYears() {
@@ -440,10 +503,11 @@ R.home = function () {
     var list = [].concat.apply([], fams.map(function (f) { return f.all; }));
     var inEdu = list.filter(function (p) { var c = eduCount(p); return c > 0 && c < 4; }).length;
     var noFarm = list.filter(function (p) { return p['목장연결'] !== 'Y'; }).length;
+    var noMis = list.filter(misUnlinked).length;
     parts.push('<button type="button" class="home-card" data-act="nav" data-to="newList">' +
       '<span style="display:flex;align-items:center;justify-content:space-between;width:100%"><span style="display:flex;align-items:center;gap:12px"><span class="ico" style="background:var(--green-bg);color:var(--green-text)">' + I.sprout + '</span><span class="serif" style="font-size:21px">새가족</span></span><span class="muted">' + I.right + '</span></span>' +
       '<span style="display:flex;align-items:baseline;gap:6px"><span class="big">' + list.length + '</span><span class="muted" style="font-size:15px">명 · ' + fams.length + '가정 진행 중</span></span>' +
-      '<span style="display:flex;gap:8px;flex-wrap:wrap">' + (canEditNew() ? '' : '<span class="chip gray">보기 전용</span>') + '<span class="chip green">교육 진행 중 ' + inEdu + '명</span><span class="chip amber">목장 미연결 ' + noFarm + '명</span>' + (doneFams ? '<span class="chip gray">전체 완료 ' + doneFams + '가정</span>' : '') + '</span>' +
+      '<span style="display:flex;gap:8px;flex-wrap:wrap">' + (canEditNew() ? '' : '<span class="chip gray">보기 전용</span>') + '<span class="chip green">교육 진행 중 ' + inEdu + '명</span><span class="chip amber">목장 미연결 ' + noFarm + '명</span>' + (noMis ? '<span class="chip amber">전도회 미연결 ' + noMis + '명</span>' : '') + (doneFams ? '<span class="chip gray">전체 완료 ' + doneFams + '가정</span>' : '') + '</span>' +
     '</button>');
   } else {
     parts.push(lockedCard('새가족', I.sprout, 'green', '새가족 코드를 입력해야 볼 수 있어요'));
@@ -503,6 +567,7 @@ function famMatches(f) {
   if (S.filterNew === 'done') return f.all.some(function (p) { return eduCount(p) === 4; });
   if (S.tabNew === 'done') return true;
   if (S.filterNew === 'nofarm') return f.all.some(function (p) { return p['목장연결'] !== 'Y'; });
+  if (S.filterNew === 'nomis') return f.all.some(function (p) { return misUnlinked(p); });
   if (S.filterNew === 'ready') return famReady(f);
   return true;
 }
@@ -519,7 +584,7 @@ function newItems() {
     var linked = p['목장연결'] === 'Y' && p['목장'];
     var thumb = p['사진썸네일'] ? '<img alt="" src="' + esc(p['사진썸네일']) + '">' : I.sil(40, 46);
     var meta = [p['성별'], birthLabel(p['연생'])].filter(String).join(' · ');
-    var sub = [p['전도회'], p['인도자'] ? '인도자 ' + p['인도자'] : ''].filter(String).join(' · ');
+    var sub = [p['전도회'] || (misNeedsChoice(p) ? misRule(p).list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + p['성별'] + '전도회 중 선택 필요' : ''), p['인도자'] ? '인도자 ' + p['인도자'] : ''].filter(String).join(' · ');
     var html = '<div class="item' + (open ? ' open' : '') + '">' +
       '<button type="button" class="item-main" data-act="' + (isFam ? 'toggleFam' : 'openNew') + '" data-id="' + esc(isFam ? f.id : p.ID) + '"' + (isFam ? ' aria-expanded="' + open + '"' : '') + '>' +
         '<span class="thumb">' + thumb + '<span class="no">' + esc(pad2(p['연번'])) + '</span></span>' +
@@ -527,7 +592,7 @@ function newItems() {
           '<span class="row-between"><span style="font-size:16px;font-weight:700">' + esc(p['이름']) + ' <span class="muted" style="font-size:13px;font-weight:400">' + esc(meta) + '</span></span><span class="muted small" style="white-space:nowrap">' + esc(shortDate(p['등록일'])) + '</span></span>' +
           (sub ? '<span class="muted small">' + esc(sub) + '</span>' : '') +
           '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="edu" aria-label="새가족교육 ' + eduCount(p) + '강 완료">' + edu + '</span>' +
-            '<span class="chip ' + (linked ? 'green' : 'amber') + '" style="font-size:11px;padding:2px 8px">' + esc(linked ? p['목장'] : '목장 미연결') + '</span>' +
+            misChip(p) + '<span class="chip ' + (linked ? 'green' : 'amber') + '" style="font-size:11px;padding:2px 8px">' + esc(linked ? p['목장'] : '목장 미연결') + '</span>' +
             (p['수료식'] ? '<span class="chip green" style="font-size:11px;padding:2px 8px">수료식</span>' : '') +
             (isFam ? '<span class="chip plain" style="font-size:11px;padding:2px 8px">가족 ' + f.all.length + '</span>' : '') +
             (famDone(f) ? '<span class="chip plain" style="font-size:11px;padding:2px 8px;background:var(--green);color:var(--on-green)">완료 ' + esc(shortDate(p['완료일'])) + '</span>' : (famReady(f) ? '<span class="chip plain" style="font-size:11px;padding:2px 8px">완료 가능</span>' : '')) +
@@ -552,7 +617,7 @@ R.newList = function () {
   var years = newYears();
   var tabs = '<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (S.tabNew === 'active') + '" class="' + (S.tabNew === 'active' ? 'on' : '') + '" data-act="tabNew" data-v="active">진행 중 ' + (all.length - doneN) + '</button><button type="button" role="tab" aria-selected="' + (S.tabNew === 'done') + '" class="' + (S.tabNew === 'done' ? 'on' : '') + '" data-act="tabNew" data-v="done">전체 완료 ' + doneN + '</button></div>';
   var yearSel = '<select class="inp" style="width:auto;height:38px;padding:0 10px;font-size:14px;background:var(--surface)" aria-label="등록 연도" data-ch="year"><option value="all"' + (S.yearNew === 'all' ? ' selected' : '') + '>모든 연도</option>' + years.map(function (y) { return '<option value="' + y + '"' + (S.yearNew === y ? ' selected' : '') + '>' + y + '년 등록</option>'; }).join('') + '</select>';
-  var filters = [['all', '전체'], ['edu', '교육 중'], ['done', '수료'], ['nofarm', '목장 미연결'], ['ready', '완료 가능']].map(function (f) {
+  var filters = [['all', '전체'], ['edu', '교육 중'], ['done', '수료'], ['nofarm', '목장 미연결'], ['nomis', '전도회 미연결'], ['ready', '완료 가능']].map(function (f) {
     return '<button type="button" class="' + (S.filterNew === f[0] ? 'on' : '') + '" data-act="filterNew" data-v="' + f[0] + '">' + f[1] + '</button>';
   }).join('');
   return '<div class="pad stack" style="padding-top:20px;padding-bottom:12px;gap:12px">' +
@@ -637,7 +702,7 @@ function newView(p) {
       '<section class="card" style="padding:6px 18px">' +
         infoRow('등록일', fmtDate(p['등록일'])) + infoRow('인도자', p['인도자']) +
         infoRow('등록심방', p['등록심방'] ? shortDate(p['등록심방']) + ' 완료' : '', !!p['등록심방']) +
-        infoRow('신급', p['신급']) + infoRow('전도회', p['전도회']) +
+        infoRow('신급', p['신급']) + infoRow('전도회', p['전도회'] ? p['전도회'] + (p['전도회연결'] === 'Y' ? ' · 연결됨' : ' · 미연결') : (misNeedsChoice(p) ? '고르기 필요' : ''), p['전도회연결'] === 'Y') +
         infoRow('목장', p['목장연결'] === 'Y' ? p['목장'] : '미연결', p['목장연결'] === 'Y') +
       '</section>' +
       '<section class="card sec"><div class="row-between"><h2>새가족교육</h2><span style="font-size:13px;font-weight:500;color:var(--green)">' + eduCount(p) + ' / 4강</span></div><div class="grid4">' + edu + '</div>' +
@@ -705,7 +770,7 @@ function newEdit(p) {
       '<section class="card sec"><h2>심방 · 소속</h2>' +
         '<label class="check-row">등록심방<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--green-text)">' + (d['등록심방'] ? '완료' : '') + '<input type="checkbox" data-ch="visit"' + (d['등록심방'] ? ' checked' : '') + '></span></label>' +
         (d['등록심방'] ? inputField('심방 날짜', '등록심방', d['등록심방'], 'type="date"') : '') +
-        (d['성별'] ? selectField('전도회', '전도회', missions(d['성별']), d['전도회'], '선택') + '<span class="muted" style="font-size:11px;margin-top:-8px">성별에 맞춰 ' + (d['성별'] === '남' ? '남전도회 1~10' : '여전도회 1~15') + '이 나와요</span>' : '<div class="field">전도회<span class="small" style="color:var(--sub)">성별을 먼저 골라 주세요</span></div>') +
+        missionBlock(d) +
         '<div class="field">목장' + seg('목장연결', [['Y', '연결됨'], ['N', '미연결']], d['목장연결'] === 'Y' ? 'Y' : 'N', 2, 'farm') + '</div>' +
         (d['목장연결'] === 'Y' ? '<input class="inp" type="text" list="farmList" maxlength="40" placeholder="목장 이름" aria-label="연결된 목장 이름" data-f="목장" value="' + esc(d['목장']) + '"><datalist id="farmList">' + farms.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' : '') +
       '</section>' +
@@ -1191,15 +1256,21 @@ document.addEventListener('input', function (e) {
   if (el.getAttribute('data-memo') && S.memo) { S.memo.text = el.value; return; }
   var f = el.getAttribute('data-f');
   if (f && !el.getAttribute('data-ch') && S.draft) setPath(f, el.value);
+  if (f === '연생' && S.screen === 'newDetail' && S.draft && !S.draft.__misManual) {
+    misRecalc(S.draft);
+    var b = document.getElementById('misBlock');
+    if (b) b.outerHTML = missionBlock(S.draft);
+  }
 });
 
 var C = {
   set: function (el) { setPath(el.getAttribute('data-f'), el.value); rerender(); },
   gender: function (el) {
     setPath('성별', el.value);
-    if (S.draft['전도회'] && missions(el.value).indexOf(S.draft['전도회']) < 0) S.draft['전도회'] = '';
+    if (S.screen === 'newDetail') { if (S.draft.__misManual && missions(el.value).indexOf(S.draft['전도회']) < 0) S.draft['전도회'] = ''; misRecalc(S.draft); }
     rerender();
   },
+  misLink: function (el) { S.draft['전도회연결'] = el.checked ? 'Y' : 'N'; S.dirty = true; rerender(); },
   edu: function (el) { var k = el.getAttribute('data-k'); S.draft[k] = el.checked ? (S.draft[k] || today()) : ''; S.dirty = true; rerender(); },
   uploadFile: function (el) {
     var f = el.files[0];
@@ -1313,6 +1384,9 @@ var A = {
   toggleFam: function (el) { var id = el.getAttribute('data-id'); S.openFam[id] = !S.openFam[id]; rerender(); },
   openNew: function (el) { go('newDetail', { id: el.getAttribute('data-id') }); },
   openPat: function (el) { go('patDetail', { id: el.getAttribute('data-id') }); },
+  misChoose: function (el) { S.draft['전도회'] = el.getAttribute('data-v'); S.dirty = true; rerender(); },
+  misManual: function () { S.draft.__misManual = true; rerender(); },
+  misAuto: function () { S.draft.__misManual = false; misRecalc(S.draft); S.dirty = true; rerender(); },
   posMain: function (el) {
     var v = el.getAttribute('data-v'), P = posParse(S.draft['직분'], S.draft.__posDirect);
     if (v === '직접 입력') {

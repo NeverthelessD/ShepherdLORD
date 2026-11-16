@@ -40,7 +40,7 @@
   Range.prototype.setFontWeight = function () { return this; };
   Range.prototype.setNote = function () { return this; };
 
-  var KEY = 'yb_demo_state_v1';
+  var KEY = 'yb_demo_state_v2';
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
   var sheets = saved ? saved.sheets.map(function (x) { var sh = new Sheet(x.name); sh.data = x.data; return sh; }) : [new Sheet('시트1')];

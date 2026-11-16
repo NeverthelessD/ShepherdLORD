@@ -49,7 +49,9 @@ function seedDemo() {
       if (lvl >= 1 && !child && i > 0 && rnd() < 0.25) steps = Math.max(0, steps - 1);
       ['1강', '2강', '3강', '4강'].forEach(function (k, j) { if (j < steps) o[k] = D(reg + 7 * (j + 1)); });
       if (lvl >= 1) o['등록심방'] = D(reg + 10);
-      if (!child) o['전도회'] = (1 + Math.floor(rnd() * (m[1] === '남' ? 10 : 15))) + m[1] + '전도회';
+      var mr = missionRule(m[1], m[2], Utilities.formatDate(new Date(), TZ, 'yyyy'));
+      if (mr.list.length > 1 && lvl >= 2) o['전도회'] = mr.list[Math.floor(rnd() * mr.list.length)];
+      if (mr.list.length && lvl >= 3) o['전도회연결'] = 'Y';
       if (lvl >= 3 || (lvl === 2 && i === 0) || (lvl === 1 && reg < -30)) { o['목장연결'] = 'Y'; o['목장'] = farm; } else o['목장연결'] = 'N';
       o['신급'] = child ? '없음' : grade;
       if (lvl === 5) o['수료식'] = D(reg + 42);
