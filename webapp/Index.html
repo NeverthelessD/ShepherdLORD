@@ -118,6 +118,29 @@ nav.bottom button.on{color:var(--green);font-weight:500}
 #busy{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--green);transform-origin:left;animation:busy 1.2s ease-in-out infinite;z-index:30;display:none}
 #busy.show{display:block}
 @keyframes busy{0%{transform:scaleX(0)}60%{transform:scaleX(.8)}100%{transform:scaleX(1);opacity:0}}
+.todo{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px 18px 6px;display:flex;flex-direction:column}
+.todo h2{margin:0 0 4px;font-size:17px;display:flex;justify-content:space-between;align-items:baseline}
+.todo h2 span{font-size:13px;font-weight:500;color:var(--sub)}
+.ti{display:flex;align-items:center;gap:12px;padding:11px 0;border:0;border-top:1px solid var(--line);background:none;width:100%;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+.ti:first-of-type{border-top:0}
+.tg{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tg svg{width:18px;height:18px}
+.tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tt b{font-size:15px}
+.tt span{font-size:12.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd{font-size:13px;font-weight:700;white-space:nowrap}
+.todo-more{border:0;border-top:1px solid var(--line);background:none;color:var(--green);font:inherit;font-size:13px;padding:11px 0 8px;cursor:pointer}
+.todo-empty{font-size:14px;color:var(--sub);padding:6px 0 12px;margin:0}
+.pray-link{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;width:100%;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+.pp{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.pp.off{opacity:.45}
+.pp input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--green);flex-shrink:0}
+.pp .b{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pp .n{font-size:15px;font-weight:700}
+.pp .m{font-size:12.5px;color:var(--sub)}
+.pp .t{font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.copybar{position:sticky;bottom:0;padding:12px 16px calc(18px + env(safe-area-inset-bottom,0px));background:linear-gradient(to bottom,transparent,var(--bg) 30%)}
+.copybar .btn{width:100%;height:52px;font-size:16px}
 .mis{display:flex;flex-direction:column;gap:10px}
 .mis-box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
 .mis-box.pick{border-color:var(--amber-text)}
@@ -495,6 +518,8 @@ R.home = function () {
     '<h1 class="serif" style="margin:0;font-size:30px;letter-spacing:-.5px">성도 돌봄</h1>' +
     '<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px" class="muted"><span class="dot"></span><span id="syncLabel">' + esc(sync) + '</span></div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">' + roleChips.join('') + '<button type="button" class="chip plain" data-act="nav" data-to="login">+ 코드 추가</button></div></div>');
+  parts.push(todoCard());
+  if (canPat() || canPreg()) parts.push('<button type="button" class="pray-link" data-act="nav" data-to="prayer"><span class="tg" style="background:var(--green-bg);color:var(--green-text)">' + I.heart + '</span><span class="tt"><b>기도제목 모아 보기</b><span>환우 ' + patients().length + '명 · 임신 ' + pregs().length + '명의 최근 메모</span></span><span class="muted">' + I.right + '</span></button>');
 
   if (canViewNew()) {
     var allFams = families();
@@ -1126,6 +1151,127 @@ R.pregDetail = function () {
     '</div>';
 };
 
+/* ---------- 이번 주 챙길 사람 ---------- */
+function mdw(d) { return Number(d.slice(5, 7)) + '.' + d.slice(8) + ' (' + weekday(d) + ')'; }
+function careTodo() {
+  var out = [];
+  if (canPat()) patients().forEach(function (p) {
+    var who = p['이름'] + (p['직분'] ? ' ' + p['직분'] : '');
+    var n = dayDiff(p['다음진료일']);
+    if (n !== null && n >= 0 && n <= 3) out.push({ score: n, kind: 'pat', id: p.ID, icon: 'care', tone: 'rose', name: who, sub: '다음 진료 ' + mdw(p['다음진료일']) + (p['병원'] ? ' · ' + p['병원'] : ''), dd: dLabel(n) });
+    var c = dayDiff(p['최근통화']);
+    if (c === null || c < -14) out.push({ score: c === null ? 9 : 4 + Math.min(4, (-c - 14) / 7), kind: 'pat', id: p.ID, icon: 'phone', tone: 'rose', name: who, sub: c === null ? '통화 기록 없음' : '마지막 통화 ' + shortDate(p['최근통화']).replace('.', '.') + ' · 2주 넘음', dd: c === null ? '기록 없음' : dLabel(c) });
+  });
+  if (canPreg()) pregs().forEach(function (p) {
+    var who = p['이름'] + (p['직분'] ? ' ' + p['직분'] : '');
+    var n = dayDiff(p['출산예정일']);
+    if (n !== null && n >= 0 && n <= 7) out.push({ score: n, kind: 'preg', id: p.ID, icon: 'baby', tone: 'pink', name: who, sub: '출산 예정 ' + mdw(p['출산예정일']) + (p['출산방법'] && p['출산방법'] !== '미정' ? ' · ' + p['출산방법'] : ''), dd: dLabel(n) });
+    var q = dayDiff(p['조리원퇴소']);
+    if (q !== null && q >= 0 && q <= 3) out.push({ score: q, kind: 'preg', id: p.ID, icon: 'baby', tone: 'pink', name: who, sub: '조리원 퇴소 ' + mdw(p['조리원퇴소']) + (p['조리원'] ? ' · ' + p['조리원'] : ''), dd: dLabel(q) });
+  });
+  if (canViewNew()) families().forEach(function (f) {
+    if (famDone(f)) return;
+    var h = f.head, c = eduCount(h);
+    if (c >= 4) return;
+    var last = [h['등록일'], h['1강'], h['2강'], h['3강'], h['4강']].filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x || ''); }).sort().pop();
+    var since = dayDiff(last), reg = dayDiff(h['등록일']);
+    if (since === null || since > -28) return;
+    out.push({ score: 10, kind: 'new', id: h.ID, icon: 'sprout', tone: 'green', name: h['이름'], sub: '등록 ' + Math.max(1, Math.floor(-reg / 7) + 1) + '주째 · ' + (c ? c + '강까지 수강' : '교육 시작 전'), dd: '멈춤', amber: true });
+  });
+  return out.sort(function (a, b) { return a.score - b.score || (a.name < b.name ? -1 : 1); });
+}
+function todoCard() {
+  if (!canViewNew() && !canPat() && !canPreg()) return '';
+  var list = careTodo(), show = S.todoAll ? list : list.slice(0, 5);
+  var people = {}; list.forEach(function (t) { people[t.kind + t.id] = 1; });
+  var h = '<section class="todo" aria-label="이번 주 챙길 사람"><h2>이번 주 챙길 사람<span>' + (list.length ? Object.keys(people).length + '명' : '') + '</span></h2>';
+  if (!list.length) return h + '<p class="todo-empty">이번 주는 챙길 일이 없어요.</p></section>';
+  h += show.map(function (t) {
+    return '<button type="button" class="ti" data-act="' + (t.kind === 'pat' ? 'openPat' : (t.kind === 'preg' ? 'openPreg' : 'openNew')) + '" data-id="' + esc(t.id) + '">' +
+      '<span class="tg" style="background:var(--' + t.tone + '-bg);color:var(--' + t.tone + '-text)">' + I[t.icon] + '</span>' +
+      '<span class="tt"><b>' + esc(t.name) + '</b><span>' + esc(t.sub) + '</span></span>' +
+      '<span class="dd" style="color:var(--' + (t.amber ? 'amber' : t.tone) + '-text)">' + esc(t.dd) + '</span></button>';
+  }).join('');
+  if (list.length > 5) h += '<button type="button" class="todo-more" data-act="todoMore">' + (S.todoAll ? '접기' : (list.length - 5) + '건 더 보기') + '</button>';
+  return h + '</section>';
+}
+
+/* ---------- 기도제목 모아 보기 ---------- */
+function prayOff() { try { return JSON.parse(load('yb_pray_off') || '[]'); } catch (e) { return []; } }
+function prayItems() {
+  var off = prayOff(), out = [];
+  if (S.prayTab !== 'preg') patients().forEach(function (p) {
+    var l = memoList(p, 'pat'), m = l[l.length - 1];
+    out.push({ kind: 'pat', p: p, on: off.indexOf(p.ID) < 0, memo: m ? m.t : '', date: m && m.d ? shortDate(m.d) : '',
+      info: [p['병명'], p['상황']].filter(String) });
+  });
+  if (S.prayTab !== 'pat') pregs().forEach(function (p) {
+    var l = memoList(p, 'preg'), m = l[l.length - 1], d = p['출산예정일'], n = dayDiff(d);
+    out.push({ kind: 'preg', p: p, on: off.indexOf(p.ID) < 0, memo: m ? m.t : '', date: m && m.d ? shortDate(m.d) : '',
+      info: [d ? Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '일 ' + (n !== null && n < 0 ? '출산' : '출산 예정') : '', p['몇째']].filter(String) });
+  });
+  return out;
+}
+function prayText(items) {
+  var t = new Date(), lines = [t.getFullYear() + '년 ' + (t.getMonth() + 1) + '월 ' + t.getDate() + '일 기도제목'];
+  [['pat', '[환우]'], ['preg', '[임신]']].forEach(function (g) {
+    var xs = items.filter(function (x) { return x.kind === g[0] && x.on; });
+    if (!xs.length) return;
+    lines.push('', g[1]);
+    xs.forEach(function (x) {
+      lines.push('· ' + x.p['이름'] + (x.p['직분'] ? ' ' + x.p['직분'] : '') + (x.info.length ? ' (' + x.info.join(', ') + ')' : ''));
+      if (x.memo) lines.push('  ' + x.memo.replace(/\s*\n\s*/g, ' '));
+    });
+  });
+  return lines.join('\n');
+}
+function copyText(text) {
+  function legacy() {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  if (legacy()) return Promise.resolve(true);
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+  return Promise.resolve(false);
+}
+function showTextBox(text) {
+  var m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = '<div class="box" role="dialog" aria-modal="true"><p>자동으로 복사하지 못했어요. 아래 글을 길게 눌러(또는 Ctrl+A) 복사해 주세요.</p><textarea readonly class="inp" style="height:220px;padding:10px;font-size:13px;line-height:1.6">' + esc(text) + '</textarea><div class="acts"><button type="button" class="btn" data-r="1">닫기</button></div></div>';
+  document.body.appendChild(m);
+  var ta = m.querySelector('textarea'); ta.focus(); ta.select();
+  m.addEventListener('click', function (e) { if (e.target.closest('[data-r]') || e.target === m) document.body.removeChild(m); });
+}
+
+R.prayer = function () {
+  if (!canPat() && !canPreg()) return R.needCode('기도제목', '기도제목은 마스터 코드를 입력해야 볼 수 있어요.');
+  S.prayTab = S.prayTab || 'all';
+  var all = (function () { var t = S.prayTab; S.prayTab = 'all'; var r = prayItems(); S.prayTab = t; return r; })();
+  var items = prayItems(), on = items.filter(function (x) { return x.on; }).length;
+  var cnt = function (k) { return all.filter(function (x) { return !k || x.kind === k; }).length; };
+  var tabs = [['all', '전체', cnt()], ['pat', '환우', cnt('pat')], ['preg', '임신', cnt('preg')]].map(function (t) {
+    return '<button type="button" class="' + (S.prayTab === t[0] ? 'on' : '') + '" data-act="prayTab" data-v="' + t[0] + '">' + t[1] + ' ' + t[2] + '</button>';
+  }).join('');
+  return '<div class="top"><button type="button" class="ibtn" data-act="nav" data-to="home" aria-label="홈으로">' + I.back + '</button><span class="title">기도제목</span><span style="width:44px"></span></div>' +
+    '<div class="pad stack" style="gap:12px;padding-bottom:8px">' +
+      '<div class="filters">' + tabs + '</div>' +
+      '<p class="muted" style="margin:0;font-size:12.5px">체크한 사람만 복사돼요. 알리고 싶지 않은 분은 체크를 빼 주세요.</p>' +
+      (items.length ? items.map(function (x) {
+        var p = x.p;
+        var meta = [x.kind === 'pat' ? '환우' : '임신'].concat(x.info).concat(x.date ? [x.date + ' 메모'] : []).join(' · ');
+        return '<label class="pp' + (x.on ? '' : ' off') + '"><input type="checkbox" data-ch="prayOn" data-id="' + esc(p.ID) + '"' + (x.on ? ' checked' : '') + ' aria-label="' + esc(p['이름']) + ' 복사에 넣기">' +
+          '<span class="b"><span class="n">' + esc(p['이름'] + (p['직분'] ? ' ' + p['직분'] : '')) + '</span><span class="m">' + esc(meta) + '</span>' +
+          '<span class="t' + (x.memo ? '' : ' muted') + '">' + esc(x.memo || '적어 둔 메모가 없어요.') + '</span></span></label>';
+      }).join('') : '<div class="empty">아직 등록된 사람이 없어요.</div>') +
+    '</div>' +
+    '<div class="copybar"><button type="button" class="btn" data-act="prayCopy"' + (on ? '' : ' disabled') + '>' + on + '명 기도제목 복사하기</button></div>' +
+    footer();
+};
+
 /* ---------- 직분 고르기 ---------- */
 var POS_MAIN = ['성도', '장로', '집사', '권사'];
 var POS_SUB = {
@@ -1270,6 +1416,12 @@ var C = {
     if (S.screen === 'newDetail') { if (S.draft.__misManual && missions(el.value).indexOf(S.draft['전도회']) < 0) S.draft['전도회'] = ''; misRecalc(S.draft); }
     rerender();
   },
+  prayOn: function (el) {
+    var off = prayOff(), id = el.getAttribute('data-id'), i = off.indexOf(id);
+    if (el.checked && i >= 0) off.splice(i, 1);
+    if (!el.checked && i < 0) off.push(id);
+    store('yb_pray_off', JSON.stringify(off)); rerender();
+  },
   misLink: function (el) { S.draft['전도회연결'] = el.checked ? 'Y' : 'N'; S.dirty = true; rerender(); },
   edu: function (el) { var k = el.getAttribute('data-k'); S.draft[k] = el.checked ? (S.draft[k] || today()) : ''; S.dirty = true; rerender(); },
   uploadFile: function (el) {
@@ -1384,6 +1536,12 @@ var A = {
   toggleFam: function (el) { var id = el.getAttribute('data-id'); S.openFam[id] = !S.openFam[id]; rerender(); },
   openNew: function (el) { go('newDetail', { id: el.getAttribute('data-id') }); },
   openPat: function (el) { go('patDetail', { id: el.getAttribute('data-id') }); },
+  todoMore: function () { S.todoAll = !S.todoAll; rerender(); },
+  prayTab: function (el) { S.prayTab = el.getAttribute('data-v'); rerender(); },
+  prayCopy: function () {
+    var items = prayItems(), n = items.filter(function (x) { return x.on; }).length, text = prayText(items);
+    copyText(text).then(function (ok) { if (ok) toast(n + '명 기도제목을 복사했어요.'); else showTextBox(text); });
+  },
   misChoose: function (el) { S.draft['전도회'] = el.getAttribute('data-v'); S.dirty = true; rerender(); },
   misManual: function () { S.draft.__misManual = true; rerender(); },
   misAuto: function () { S.draft.__misManual = false; misRecalc(S.draft); S.dirty = true; rerender(); },
