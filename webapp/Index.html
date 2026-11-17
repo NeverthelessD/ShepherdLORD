@@ -118,6 +118,16 @@ nav.bottom button.on{color:var(--green);font-weight:500}
 #busy{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--green);transform-origin:left;animation:busy 1.2s ease-in-out infinite;z-index:30;display:none}
 #busy.show{display:block}
 @keyframes busy{0%{transform:scaleX(0)}60%{transform:scaleX(.8)}100%{transform:scaleX(1);opacity:0}}
+.done-item{opacity:.62}
+.done-item .thumb img{filter:grayscale(1)}
+.done-sum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--sub);padding:2px 2px 0}
+.done-sum b{color:var(--text);font-size:15px}
+.done-banner{border-radius:18px;background:var(--chip);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.done-banner>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.done-banner b{font-size:16px}
+.done-banner>span>span{font-size:12.5px;color:var(--sub)}
+.done-banner .btn{min-height:40px;font-size:14px}
+.filters button:disabled{opacity:.35}
 .todo{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px 18px 6px;display:flex;flex-direction:column}
 .todo h2{margin:0 0 4px;font-size:17px;display:flex;justify-content:space-between;align-items:baseline}
 .todo h2 span{font-size:13px;font-weight:500;color:var(--sub)}
@@ -270,6 +280,8 @@ function careLabel(p) {
 function findPreg(id) { return pregs().filter(function (p) { return p.ID === id; })[0]; }
 function newcomers() { return (S.data && S.data.newcomers) || []; }
 function patients() { return (S.data && S.data.patients) || []; }
+function patActive() { return patients().filter(function (p) { return !p['완료일']; }); }
+function pregActive() { return pregs().filter(function (p) { return !p['완료일']; }); }
 function findNew(id) { return newcomers().filter(function (p) { return p.ID === id; })[0]; }
 function findPat(id) { return patients().filter(function (p) { return p.ID === id; })[0]; }
 function eduCount(p) { return EDU.filter(function (k) { return p[k]; }).length; }
@@ -440,7 +452,7 @@ function loadData(quiet) {
 /* ---------- 화면 전환 ---------- */
 function isForm() { return S.screen === 'newRegister' || S.screen === 'patDetail' || S.screen === 'pregDetail' || (S.screen === 'newDetail' && canEditNew()); }
 function go(screen, params) {
-  S.screen = screen; S.params = params || {}; S.draftKey = null; S.dirty = false; S.err = {}; S.memo = null;
+  S.screen = screen; S.params = params || {}; S.draftKey = null; S.dirty = false; S.err = {}; S.memo = null; S.fin = null;
   render();
   window.scrollTo(0, 0);
 }
@@ -519,7 +531,7 @@ R.home = function () {
     '<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px" class="muted"><span class="dot"></span><span id="syncLabel">' + esc(sync) + '</span></div>' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">' + roleChips.join('') + '<button type="button" class="chip plain" data-act="nav" data-to="login">+ 코드 추가</button></div></div>');
   parts.push(todoCard());
-  if (canPat() || canPreg()) parts.push('<button type="button" class="pray-link" data-act="nav" data-to="prayer"><span class="tg" style="background:var(--green-bg);color:var(--green-text)">' + I.heart + '</span><span class="tt"><b>기도제목 모아 보기</b><span>환우 ' + patients().length + '명 · 임신 ' + pregs().length + '명의 최근 메모</span></span><span class="muted">' + I.right + '</span></button>');
+  if (canPat() || canPreg()) parts.push('<button type="button" class="pray-link" data-act="nav" data-to="prayer"><span class="tg" style="background:var(--green-bg);color:var(--green-text)">' + I.heart + '</span><span class="tt"><b>기도제목 모아 보기</b><span>환우 ' + patActive().length + '명 · 임신 ' + pregActive().length + '명의 최근 메모</span></span><span class="muted">' + I.right + '</span></button>');
 
   if (canViewNew()) {
     var allFams = families();
@@ -539,7 +551,7 @@ R.home = function () {
   }
 
   if (canPat()) {
-    var ps = patients();
+    var ps = patActive();
     var inHosp = ps.filter(function (p) { return p['상황'] === '입원'; }).length;
     var thisWeek = ps.filter(function (p) { var n = dayDiff(p['다음진료일']); return n !== null && n >= 0 && n <= 7; }).length;
     parts.push('<button type="button" class="home-card" data-act="nav" data-to="patList">' +
@@ -552,7 +564,7 @@ R.home = function () {
   }
 
   if (canPreg()) {
-    var bs = pregs();
+    var bs = pregActive();
     var soon = bs.filter(function (p) { var n = dayDiff(p['출산예정일']); return n !== null && n >= 0 && n <= 30; }).length;
     parts.push('<button type="button" class="home-card" data-act="nav" data-to="pregList">' +
       '<span style="display:flex;align-items:center;justify-content:space-between;width:100%"><span style="display:flex;align-items:center;gap:12px"><span class="ico" style="background:var(--pink-bg);color:var(--pink-text)">' + I.baby.replace(/22/g, '24') + '</span><span class="serif" style="font-size:21px">임신</span></span><span class="muted">' + I.right + '</span></span>' +
@@ -1005,12 +1017,102 @@ function statusChip(s) {
   var tone = { '입원': 'rose', '통원치료': 'amber', '재활': 'green', '가료': 'green', '정기검진': 'gray', '요양': 'gray' }[s] || 'gray';
   return s ? '<span class="chip ' + tone + '" style="font-weight:500">' + esc(s) + '</span>' : '';
 }
+/* ---------- 완료(마무리) 명단 ---------- */
+function halfOf(d) { return Number(String(d).slice(5, 7)) <= 6 ? '1' : '2'; }
+function doneYears(list) {
+  var ys = {}; list.forEach(function (p) { if (/^\d{4}/.test(p['완료일'] || '')) ys[p['완료일'].slice(0, 4)] = 1; });
+  return Object.keys(ys).sort().reverse();
+}
+function doneTabs(kind, activeN, doneN) {
+  var t = kind === 'pat' ? S.tabPat : S.tabPreg, a = kind === 'pat' ? 'tabPat' : 'tabPreg';
+  return '<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (t !== 'done') + '" class="' + (t !== 'done' ? 'on' : '') + '" data-act="' + a + '" data-v="active">진행 중 ' + activeN + '</button>' +
+    '<button type="button" role="tab" aria-selected="' + (t === 'done') + '" class="' + (t === 'done' ? 'on' : '') + '" data-act="' + a + '" data-v="done">완료 ' + doneN + '</button></div>';
+}
+function donePeriod(kind, done) {
+  var years = doneYears(done), cur = String(new Date().getFullYear());
+  var yk = kind === 'pat' ? 'yearPat' : 'yearPreg', hk = kind === 'pat' ? 'halfPat' : 'halfPreg';
+  if (!S[yk]) S[yk] = years.indexOf(cur) >= 0 || !years.length ? cur : years[0];
+  if (!S[hk]) S[hk] = 'all';
+  var ysel = '<select class="inp" style="width:auto;height:38px;padding:0 10px;font-size:14px;background:var(--surface)" aria-label="완료 연도" data-ch="doneYear" data-k="' + yk + '">' +
+    '<option value="all"' + (S[yk] === 'all' ? ' selected' : '') + '>모든 연도</option>' +
+    (years.indexOf(S[yk]) < 0 && S[yk] !== 'all' ? [S[yk]] : []).concat(years).sort().reverse().map(function (y) { return '<option value="' + y + '"' + (S[yk] === y ? ' selected' : '') + '>' + y + '년</option>'; }).join('') + '</select>';
+  var halves = [['all', '전체'], ['1', '상반기'], ['2', '하반기']].map(function (h) {
+    return '<button type="button" class="' + (S[hk] === h[0] ? 'on' : '') + '" data-act="doneHalf" data-k="' + hk + '" data-v="' + h[0] + '"' + (S[yk] === 'all' && h[0] !== 'all' ? ' disabled' : '') + '>' + h[1] + '</button>';
+  }).join('');
+  return { html: '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + ysel + '<div class="filters" style="margin:0">' + halves + '</div></div>',
+    pick: function (p) { var d = p['완료일'] || ''; return (S[yk] === 'all' || d.slice(0, 4) === S[yk]) && (S[yk] === 'all' || S[hk] === 'all' || halfOf(d) === S[hk]); },
+    label: (S[yk] === 'all' ? '모든 연도' : S[yk] + '년' + (S[hk] === '1' ? ' 상반기' : (S[hk] === '2' ? ' 하반기' : ''))) };
+}
+function doneChip(kind, p) {
+  var d = shortDate(p['완료일']);
+  if (kind === 'preg') return '<span class="chip pink" style="font-size:11px;padding:2px 8px">출산 ' + esc(d) + '</span>';
+  var r = p['완료사유'] || '완료';
+  return '<span class="chip ' + (r === '회복' ? 'green' : 'gray') + '" style="font-size:11px;padding:2px 8px">' + esc(r + (r === '기타' && p['완료내용'] ? ' · ' + p['완료내용'] : '') + ' ' + d) + '</span>';
+}
+function doneItems(kind) {
+  var all = kind === 'pat' ? patients() : pregs(), done = all.filter(function (p) { return !!p['완료일']; });
+  var per = donePeriod(kind, done), q = (kind === 'pat' ? S.qPat : S.qPreg).trim();
+  var list = done.filter(per.pick).filter(function (p) { return !q || (p['이름'] + ' ' + (p['병원'] || '') + ' ' + (p['병명'] || '')).indexOf(q) >= 0; })
+    .sort(function (a, b) { return String(b['완료일']).localeCompare(String(a['완료일'])); });
+  var sum;
+  if (kind === 'pat') {
+    sum = ['회복', '소천', '기타'].map(function (r) { return r + ' ' + list.filter(function (p) { return p['완료사유'] === r; }).length; }).join(' · ');
+  } else {
+    var boys = list.filter(function (p) { return p['아기성별'] === '아들'; }).length, girls = list.filter(function (p) { return p['아기성별'] === '딸'; }).length;
+    sum = '출산 ' + list.length + (boys || girls ? ' (아들 ' + boys + ' · 딸 ' + girls + ')' : '');
+  }
+  var head = '<div class="pad" style="display:flex;flex-direction:column;gap:10px;padding-bottom:4px">' + per.html +
+    '<div class="done-sum"><b>' + esc(per.label) + '</b><span>' + esc(sum) + '</span></div></div>';
+  if (!list.length) return head + '<div class="empty">' + (done.length ? '이 기간에 완료된 분이 없어요.' : '아직 완료된 분이 없어요.<br>' + (kind === 'pat' ? '회복하신 분은 환우 화면 아래 "완료로 옮기기"를 눌러요.' : '출산하신 분은 화면 아래 "출산 완료로 옮기기"를 눌러요.')) + '</div>';
+  return head + '<div class="list" style="padding-top:8px">' + list.map(function (p) {
+    var who = esc(p['이름']) + (p['직분'] ? ' ' + esc(p['직분']) : '');
+    var thumb = kind === 'pat' && p['사진썸네일'] ? '<span class="thumb" style="width:44px;height:52px;background:var(--chip)"><img alt="" src="' + esc(p['사진썸네일']) + '"></span>' : '';
+    var line = kind === 'pat' ? esc(p['병명'] || '') + (p['병원'] ? ' · ' + esc(p['병원']) : '') : esc([p['몇째'], p['아기성별'] && p['아기성별'] !== '미정' ? p['아기성별'] : '', p['출산방법'] && p['출산방법'] !== '미정' ? p['출산방법'] : ''].filter(String).join(' · '));
+    return '<button type="button" class="item item-main done-item" style="flex-direction:row" data-act="' + (kind === 'pat' ? 'openPat' : 'openPreg') + '" data-id="' + esc(p.ID) + '">' + thumb +
+      '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">' +
+        '<span class="row-between" style="align-items:center;gap:8px"><span style="font-size:16px;font-weight:700">' + who + ' <span class="muted" style="font-size:13px;font-weight:400">' + esc(birthLabel(p['연생'])) + '</span></span>' + doneChip(kind, p) + '</span>' +
+        (line ? '<span class="muted" style="font-size:13px">' + line + '</span>' : '') +
+      '</span></button>';
+  }).join('') + '</div>';
+}
+function finishCard(kind, id, d) {
+  if (!id) return '';
+  var F = S.fin && S.fin.key === kind + ':' + id ? S.fin : null;
+  if (d['완료일']) return '';
+  if (!F) {
+    return '<section class="card sec"><h2>' + (kind === 'pat' ? '마무리' : '출산 완료') + '</h2><p class="muted" style="margin:0;font-size:13.5px;line-height:1.6">' +
+      (kind === 'pat' ? '회복하셨거나 돌봄이 끝났으면 완료 명단으로 옮겨요. 지워지지 않고, 메모 기록도 그대로 남아요.' : '출산하셨으면 출산 완료 명단으로 옮겨요. 지워지지 않고, 메모 기록도 그대로 남아요.') +
+      '</p><button type="button" class="btn line" data-act="finOpen">' + (kind === 'pat' ? '완료로 옮기기' : '출산 완료로 옮기기') + '</button></section>';
+  }
+  var h = '<section class="card sec" id="finCard"><h2>' + (kind === 'pat' ? '완료로 옮기기' : '출산 완료로 옮기기') + '</h2>';
+  if (kind === 'pat') {
+    h += '<div class="field">어떻게 마무리됐나요?<div class="mis-two" style="grid-template-columns:1fr 1fr 1fr" role="group" aria-label="마무리">' + FIN_REASONS.map(function (r) {
+      return '<button type="button" class="' + (F.reason === r ? 'on' : '') + '" aria-pressed="' + (F.reason === r) + '" data-act="finReason" data-v="' + r + '">' + r + '</button>';
+    }).join('') + '</div></div>' +
+      (F.reason === '기타' ? '<label class="field">내용<input class="inp" type="text" maxlength="100" placeholder="예) 이사, 다른 교회로 옮김" data-fin="note" value="' + esc(F.note) + '"></label>' : '') +
+      '<label class="field">완료 날짜<input class="inp" type="date" data-fin="date" value="' + esc(F.date) + '"></label>';
+  } else {
+    h += '<label class="field">출산일<input class="inp" type="date" data-fin="date" value="' + esc(F.date) + '"></label>' +
+      (d['아기성별'] !== '아들' && d['아기성별'] !== '딸' ? '<div class="field">아기 성별<div class="mis-two" role="group" aria-label="아기 성별">' + ['아들', '딸'].map(function (r) {
+        return '<button type="button" class="' + (F.sex === r ? 'on' : '') + '" aria-pressed="' + (F.sex === r) + '" data-act="finSex" data-v="' + r + '">' + r + '</button>';
+      }).join('') + '</div></div>' : '');
+  }
+  return h + '<div class="acts2"><button type="button" class="btn line" data-act="finCancel">취소</button><button type="button" class="btn" data-act="finSave">' + (kind === 'pat' ? '완료로 옮기기' : '출산 완료로 옮기기') + '</button></div></section>';
+}
+function doneBanner(kind, d) {
+  if (!d['완료일']) return '';
+  var t = kind === 'pat' ? (d['완료사유'] || '완료') + (d['완료사유'] === '기타' && d['완료내용'] ? ' · ' + d['완료내용'] : '') : '출산' + (d['아기성별'] === '아들' || d['아기성별'] === '딸' ? ' · ' + d['아기성별'] : '');
+  return '<section class="done-banner"><span><b>' + esc(t) + '</b><span>' + esc(fmtDate(d['완료일'])) + (kind === 'pat' ? ' 완료' : '') + ' · 완료 명단에 있어요</span></span>' +
+    '<button type="button" class="btn line" data-act="finReopen">진행 중으로 되돌리기</button></section>';
+}
+var FIN_REASONS = ['회복', '소천', '기타'];
+
 function patItems() {
-  var list = patients().filter(patMatches);
+  var list = patActive().filter(patMatches);
   if (S.filterPat === 'soon') list.sort(function (a, b) { return dayDiff(a['다음진료일']) - dayDiff(b['다음진료일']); });
   else if (S.filterPat === 'call') list.sort(function (a, b) { var x = dayDiff(a['최근통화']), y = dayDiff(b['최근통화']); if (x === null) return -1; if (y === null) return 1; return x - y; });
   else list.sort(function (a, b) { return String(b['수정일시']).localeCompare(String(a['수정일시'])); });
-  if (!list.length) return '<div class="empty">' + (patients().length ? '찾는 조건에 맞는 환우가 없어요.' : '아직 등록된 환우가 없어요.<br>오른쪽 아래 등록 버튼으로 시작해 보세요.') + '</div>';
+  if (!list.length) return '<div class="empty">' + (patActive().length ? '찾는 조건에 맞는 환우가 없어요.' : '아직 등록된 환우가 없어요.<br>오른쪽 아래 등록 버튼으로 시작해 보세요.') + '</div>';
   return list.map(function (p) {
     var n = dayDiff(p['다음진료일']);
     var thumb = p['사진썸네일'] ? '<span class="thumb" style="width:44px;height:52px;background:var(--rose-bg);color:var(--rose-text)"><img alt="" src="' + esc(p['사진썸네일']) + '"></span>' : '';
@@ -1030,12 +1132,13 @@ R.patList = function () {
     return '<button type="button" class="' + (S.filterPat === f[0] ? 'on' : '') + '" data-act="filterPat" data-v="' + f[0] + '">' + f[1] + '</button>';
   }).join('');
   return '<div class="pad stack" style="padding-top:20px;padding-bottom:12px;gap:12px">' +
-      '<div style="display:flex;align-items:baseline;gap:8px"><h1 class="serif" style="margin:0;font-size:26px">환우</h1><span class="muted" style="font-size:14px">' + patients().length + '명</span></div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px"><h1 class="serif" style="margin:0;font-size:26px">환우</h1><span class="muted" style="font-size:14px">' + (S.tabPat === 'done' ? '완료 명단' : patActive().length + '명') + '</span></div>' +
       '<label class="search">' + I.search + '<input type="search" placeholder="이름, 병원으로 찾기" aria-label="환우 검색" data-q="pat" value="' + esc(S.qPat) + '"></label>' +
-      '<div class="filters">' + filters + '</div>' +
+      doneTabs('pat', patActive().length, patients().length - patActive().length) +
+      (S.tabPat === 'done' ? '' : '<div class="filters">' + filters + '</div>') +
     '</div>' +
-    '<div class="list" id="listArea">' + patItems() + '</div>' +
-    '<button type="button" class="fab" data-act="openPat" data-id="">' + I.plus + '등록</button>' +
+    (S.tabPat === 'done' ? '<div id="listArea">' + doneItems('pat') + '</div>' : '<div class="list" id="listArea">' + patItems() + '</div>' +
+    '<button type="button" class="fab" data-act="openPat" data-id="">' + I.plus + '등록</button>') +
     nav('patList');
 };
 
@@ -1054,6 +1157,7 @@ R.patDetail = function () {
       '<div style="display:flex;align-items:center;gap:16px;padding:4px 0 10px">' + photo +
         '<div style="flex:1;display:flex;flex-direction:column;gap:4px"><span class="serif" style="font-size:26px">' + esc(d['이름'] || (id ? '' : '새 환우')) + (d['직분'] ? ' <span style="font-family:inherit;font-size:16px;font-weight:500;color:var(--sub)">' + esc(d['직분']) + '</span>' : '') + '</span><span class="muted" style="font-size:13px">' + esc([d['성별'], birthLabel(d['연생'])].filter(String).join(' · ')) + '</span><span style="align-self:flex-start">' + statusChip(d['상황']) + '</span></div></div>' +
       (d['다음진료일'] ? '<section style="padding:16px 18px;border-radius:18px;background:var(--rose-bg);display:flex;align-items:center;gap:14px;color:var(--rose-text)"><span style="width:48px;height:48px;border-radius:14px;background:var(--surface);display:flex;align-items:center;justify-content:center">' + I.cal + '</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="small">다음 진료 예정일</span><span style="font-size:18px;font-weight:700">' + esc(Number(d['다음진료일'].slice(5, 7)) + '월 ' + Number(d['다음진료일'].slice(8, 10)) + '일 (' + weekday(d['다음진료일']) + ')') + '</span></span><span style="font-size:22px;font-weight:700">' + dLabel(n) + '</span></section>' : '') +
+      doneBanner('pat', d) +
       '<section class="card sec"><h2>기본 정보</h2>' +
         inputField('이름', '이름', d['이름'], 'type="text" maxlength="40" autocomplete="off"') +
         '<div class="field">성별' + seg('성별', ['남', '여'], d['성별'], 2) + '</div>' +
@@ -1066,7 +1170,7 @@ R.patDetail = function () {
         '<div style="display:flex;gap:8px;align-items:flex-end"><div style="flex:1">' + inputField('통화한 날짜', '최근통화', d['최근통화'], 'type="date" data-ch="set"') + '</div><button type="button" class="btn line" style="min-height:44px" data-act="callToday">오늘 통화</button></div>' +
       '</section>' +
       '<section class="card sec"><h2>현재 상황</h2>' + seg('상황', STATUSES, d['상황'], 3) + '</section>' +
-      memoCard('pat', id, d) +
+      memoCard('pat', id, d) + finishCard('pat', id, d) +
       '<div class="err" role="alert">' + esc(S.err.form || '') + '</div>' +
       '<button type="button" class="btn wide" data-act="savePat">저장</button>' +
       (id ? '<p class="muted small" style="text-align:center;margin:0">마지막 수정 · ' + esc(p['수정일시'] || '—') + '</p><button type="button" class="btn danger" data-act="delPat">명단에서 삭제</button>' : '') +
@@ -1083,11 +1187,11 @@ function pregMatches(p) {
   return true;
 }
 function pregItems() {
-  var list = pregs().filter(pregMatches).sort(function (a, b) {
+  var list = pregActive().filter(pregMatches).sort(function (a, b) {
     var x = dayDiff(a['출산예정일']), y = dayDiff(b['출산예정일']);
     if (x === null) return 1; if (y === null) return -1; return x - y;
   });
-  if (!list.length) return '<div class="empty">' + (pregs().length ? '찾는 조건에 맞는 분이 없어요.' : '아직 등록된 분이 없어요.<br>오른쪽 아래 등록 버튼으로 시작해 보세요.') + '</div>';
+  if (!list.length) return '<div class="empty">' + (pregActive().length ? '찾는 조건에 맞는 분이 없어요.' : '아직 등록된 분이 없어요.<br>오른쪽 아래 등록 버튼으로 시작해 보세요.') + '</div>';
   return list.map(function (p) {
     var n = dayDiff(p['출산예정일']);
     return '<button type="button" class="item item-main" data-act="openPreg" data-id="' + esc(p.ID) + '">' +
@@ -1106,12 +1210,13 @@ R.pregList = function () {
     return '<button type="button" class="' + (S.filterPreg === f[0] ? 'on' : '') + '" data-act="filterPreg" data-v="' + f[0] + '">' + f[1] + '</button>';
   }).join('');
   return '<div class="pad stack" style="padding-top:20px;padding-bottom:12px;gap:12px">' +
-      '<div style="display:flex;align-items:baseline;gap:8px"><h1 class="serif" style="margin:0;font-size:26px">임신</h1><span class="muted" style="font-size:14px">' + pregs().length + '명 · 예정일 가까운 순</span></div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px"><h1 class="serif" style="margin:0;font-size:26px">임신</h1><span class="muted" style="font-size:14px">' + (S.tabPreg === 'done' ? '출산 완료 명단' : pregActive().length + '명 · 예정일 가까운 순') + '</span></div>' +
       '<label class="search">' + I.search + '<input type="search" placeholder="이름으로 찾기" aria-label="임신 명단 검색" data-q="preg" value="' + esc(S.qPreg) + '"></label>' +
-      '<div class="filters">' + filters + '</div>' +
+      doneTabs('preg', pregActive().length, pregs().length - pregActive().length) +
+      (S.tabPreg === 'done' ? '' : '<div class="filters">' + filters + '</div>') +
     '</div>' +
-    '<div class="list" id="listArea">' + pregItems() + '</div>' +
-    '<button type="button" class="fab" data-act="openPreg" data-id="">' + I.plus + '등록</button>' +
+    (S.tabPreg === 'done' ? '<div id="listArea">' + doneItems('preg') + '</div>' : '<div class="list" id="listArea">' + pregItems() + '</div>' +
+    '<button type="button" class="fab" data-act="openPreg" data-id="">' + I.plus + '등록</button>') +
     nav('pregList');
 };
 
@@ -1128,6 +1233,7 @@ R.pregDetail = function () {
       '<div style="display:flex;align-items:center;gap:16px;padding:4px 0 10px"><span style="width:64px;height:64px;border-radius:20px;background:var(--pink-bg);color:var(--pink-text);display:flex;align-items:center;justify-content:center">' + I.baby.replace(/22/g, '32') + '</span>' +
         '<div style="flex:1;display:flex;flex-direction:column;gap:4px"><span class="serif" style="font-size:26px">' + esc(d['이름'] || (id ? '' : '새로 등록')) + (d['직분'] ? ' <span style="font-family:inherit;font-size:16px;font-weight:500;color:var(--sub)">' + esc(d['직분']) + '</span>' : '') + '</span><span class="muted" style="font-size:13px">' + esc(sub) + '</span></div></div>' +
       (d['출산예정일'] ? '<section style="padding:16px 18px;border-radius:18px;background:var(--pink-bg);display:flex;align-items:center;gap:14px;color:var(--pink-text)"><span style="width:48px;height:48px;border-radius:14px;background:var(--surface);display:flex;align-items:center;justify-content:center">' + I.cal + '</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span class="small">출산 예정일</span><span style="font-size:18px;font-weight:700">' + esc(Number(d['출산예정일'].slice(5, 7)) + '월 ' + Number(d['출산예정일'].slice(8, 10)) + '일 (' + weekday(d['출산예정일']) + ')') + '</span></span><span style="font-size:22px;font-weight:700">' + dLabel(n) + '</span></section>' : '') +
+      doneBanner('preg', d) +
       '<section class="card sec"><h2>기본 정보</h2>' +
         inputField('이름', '이름', d['이름'], 'type="text" maxlength="40" autocomplete="off"') +
         inputField('연생 (예: 1992)', '연생', d['연생'], 'type="text" inputmode="numeric" maxlength="4"') +
@@ -1143,7 +1249,7 @@ R.pregDetail = function () {
         '<div class="grid2">' + inputField('입소일', '조리원입소', d['조리원입소'], 'type="date" data-ch="set"') + inputField('퇴소일', '조리원퇴소', d['조리원퇴소'], 'type="date" data-ch="set"') + '</div>' +
         (d['조리원입소'] && d['조리원퇴소'] && d['조리원퇴소'] >= d['조리원입소'] ? '<span class="muted small">' + (dayDiff(d['조리원퇴소']) - dayDiff(d['조리원입소']) + 1) + '일 동안 · 심방 계획에 참고하세요</span>' : '') +
       '</section>' +
-      memoCard('preg', id, d) +
+      memoCard('preg', id, d) + finishCard('preg', id, d) +
       '<div class="err" role="alert">' + esc(S.err.form || '') + '</div>' +
       '<button type="button" class="btn wide" data-act="savePreg">저장</button>' +
       (id ? '<p class="muted small" style="text-align:center;margin:0">마지막 수정 · ' + esc(p['수정일시'] || '—') + '</p><button type="button" class="btn danger" data-act="delPreg">명단에서 삭제</button>' : '') +
@@ -1155,17 +1261,18 @@ R.pregDetail = function () {
 function mdw(d) { return Number(d.slice(5, 7)) + '.' + d.slice(8) + ' (' + weekday(d) + ')'; }
 function careTodo() {
   var out = [];
-  if (canPat()) patients().forEach(function (p) {
+  if (canPat()) patActive().forEach(function (p) {
     var who = p['이름'] + (p['직분'] ? ' ' + p['직분'] : '');
     var n = dayDiff(p['다음진료일']);
     if (n !== null && n >= 0 && n <= 3) out.push({ score: n, kind: 'pat', id: p.ID, icon: 'care', tone: 'rose', name: who, sub: '다음 진료 ' + mdw(p['다음진료일']) + (p['병원'] ? ' · ' + p['병원'] : ''), dd: dLabel(n) });
     var c = dayDiff(p['최근통화']);
     if (c === null || c < -14) out.push({ score: c === null ? 9 : 4 + Math.min(4, (-c - 14) / 7), kind: 'pat', id: p.ID, icon: 'phone', tone: 'rose', name: who, sub: c === null ? '통화 기록 없음' : '마지막 통화 ' + shortDate(p['최근통화']).replace('.', '.') + ' · 2주 넘음', dd: c === null ? '기록 없음' : dLabel(c) });
   });
-  if (canPreg()) pregs().forEach(function (p) {
+  if (canPreg()) pregActive().forEach(function (p) {
     var who = p['이름'] + (p['직분'] ? ' ' + p['직분'] : '');
     var n = dayDiff(p['출산예정일']);
     if (n !== null && n >= 0 && n <= 7) out.push({ score: n, kind: 'preg', id: p.ID, icon: 'baby', tone: 'pink', name: who, sub: '출산 예정 ' + mdw(p['출산예정일']) + (p['출산방법'] && p['출산방법'] !== '미정' ? ' · ' + p['출산방법'] : ''), dd: dLabel(n) });
+    if ((n !== null && n <= -21) || careState(p) === 'after') out.push({ score: 6, kind: 'preg', id: p.ID, icon: 'baby', tone: 'pink', name: who, sub: '출산 완료로 옮길까요? · 예정일 ' + shortDate(p['출산예정일'] || ''), dd: '정리', amber: true });
     var q = dayDiff(p['조리원퇴소']);
     if (q !== null && q >= 0 && q <= 3) out.push({ score: q, kind: 'preg', id: p.ID, icon: 'baby', tone: 'pink', name: who, sub: '조리원 퇴소 ' + mdw(p['조리원퇴소']) + (p['조리원'] ? ' · ' + p['조리원'] : ''), dd: dLabel(q) });
   });
@@ -1200,12 +1307,12 @@ function todoCard() {
 function prayOff() { try { return JSON.parse(load('yb_pray_off') || '[]'); } catch (e) { return []; } }
 function prayItems() {
   var off = prayOff(), out = [];
-  if (S.prayTab !== 'preg') patients().forEach(function (p) {
+  if (S.prayTab !== 'preg') patActive().forEach(function (p) {
     var l = memoList(p, 'pat'), m = l[l.length - 1];
     out.push({ kind: 'pat', p: p, on: off.indexOf(p.ID) < 0, memo: m ? m.t : '', date: m && m.d ? shortDate(m.d) : '',
       info: [p['병명'], p['상황']].filter(String) });
   });
-  if (S.prayTab !== 'pat') pregs().forEach(function (p) {
+  if (S.prayTab !== 'pat') pregActive().forEach(function (p) {
     var l = memoList(p, 'preg'), m = l[l.length - 1], d = p['출산예정일'], n = dayDiff(d);
     out.push({ kind: 'preg', p: p, on: off.indexOf(p.ID) < 0, memo: m ? m.t : '', date: m && m.d ? shortDate(m.d) : '',
       info: [d ? Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '일 ' + (n !== null && n < 0 ? '출산' : '출산 예정') : '', p['몇째']].filter(String) });
@@ -1400,6 +1507,7 @@ document.addEventListener('input', function (e) {
   if (el.getAttribute('data-q') === 'pat') { S.qPat = el.value; document.getElementById('listArea').innerHTML = patItems(); return; }
   if (el.getAttribute('data-code')) { S.code = el.value.replace(/\D/g, '').slice(0, 8); return; }
   if (el.getAttribute('data-memo') && S.memo) { S.memo.text = el.value; return; }
+  if (el.getAttribute('data-fin') && S.fin) { S.fin[el.getAttribute('data-fin')] = el.value; return; }
   var f = el.getAttribute('data-f');
   if (f && !el.getAttribute('data-ch') && S.draft) setPath(f, el.value);
   if (f === '연생' && S.screen === 'newDetail' && S.draft && !S.draft.__misManual) {
@@ -1416,6 +1524,7 @@ var C = {
     if (S.screen === 'newDetail') { if (S.draft.__misManual && missions(el.value).indexOf(S.draft['전도회']) < 0) S.draft['전도회'] = ''; misRecalc(S.draft); }
     rerender();
   },
+  doneYear: function (el) { S[el.getAttribute('data-k')] = el.value; rerender(); },
   prayOn: function (el) {
     var off = prayOff(), id = el.getAttribute('data-id'), i = off.indexOf(id);
     if (el.checked && i >= 0) off.splice(i, 1);
@@ -1536,6 +1645,43 @@ var A = {
   toggleFam: function (el) { var id = el.getAttribute('data-id'); S.openFam[id] = !S.openFam[id]; rerender(); },
   openNew: function (el) { go('newDetail', { id: el.getAttribute('data-id') }); },
   openPat: function (el) { go('patDetail', { id: el.getAttribute('data-id') }); },
+  tabPat: function (el) { S.tabPat = el.getAttribute('data-v'); rerender(); },
+  tabPreg: function (el) { S.tabPreg = el.getAttribute('data-v'); rerender(); },
+  doneHalf: function (el) { S[el.getAttribute('data-k')] = el.getAttribute('data-v'); rerender(); },
+  finOpen: function () {
+    var kind = S.screen === 'patDetail' ? 'pat' : 'preg', d = S.draft, due = d['출산예정일'];
+    S.fin = { key: kind + ':' + S.params.id, reason: kind === 'pat' ? '회복' : '', note: '', sex: '',
+      date: kind === 'preg' && due && dayDiff(due) !== null && dayDiff(due) <= 0 ? due : today() };
+    rerender();
+    setTimeout(function () { var c = document.getElementById('finCard'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'center' }); }, 30);
+  },
+  finReason: function (el) { S.fin.reason = el.getAttribute('data-v'); rerender(); },
+  finSex: function (el) { S.fin.sex = S.fin.sex === el.getAttribute('data-v') ? '' : el.getAttribute('data-v'); rerender(); },
+  finCancel: function () { S.fin = null; rerender(); },
+  finSave: function () {
+    var kind = S.screen === 'patDetail' ? 'pat' : 'preg', id = S.params.id, F = S.fin;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(F.date || '')) { toast(kind === 'pat' ? '완료 날짜를 골라 주세요.' : '출산일을 골라 주세요.'); return; }
+    var run = function () {
+      call('finishCare', [S.token, kind, id, kind === 'pat' ? { date: F.date, reason: F.reason, note: F.note } : { date: F.date, sex: F.sex }]).then(function () {
+        S.fin = null; S.dirty = false;
+        return loadData(true);
+      }).then(function () {
+        toast(kind === 'pat' ? '완료 명단으로 옮겼어요.' : '출산 완료 명단으로 옮겼어요.');
+        if (kind === 'pat') { S.tabPat = 'done'; S.yearPat = F.date.slice(0, 4); S.halfPat = halfOf(F.date); go('patList'); }
+        else { S.tabPreg = 'done'; S.yearPreg = F.date.slice(0, 4); S.halfPreg = halfOf(F.date); go('pregList'); }
+      }).catch(function () {});
+    };
+    if (S.dirty) confirmBox('저장하지 않은 수정 내용이 있어요. 버리고 완료로 옮길까요?', '옮기기').then(function (ok) { if (ok) run(); });
+    else run();
+  },
+  finReopen: function () {
+    var kind = S.screen === 'patDetail' ? 'pat' : 'preg', id = S.params.id;
+    confirmBox('진행 중 명단으로 되돌릴까요?', '되돌리기').then(function (ok) {
+      if (!ok) return;
+      call('finishCare', [S.token, kind, id, null]).then(function () { S.dirty = false; S.draftKey = null; return loadData(true); })
+        .then(function () { toast('진행 중으로 되돌렸어요.'); rerender(); }).catch(function () {});
+    });
+  },
   todoMore: function () { S.todoAll = !S.todoAll; rerender(); },
   prayTab: function (el) { S.prayTab = el.getAttribute('data-v'); rerender(); },
   prayCopy: function () {

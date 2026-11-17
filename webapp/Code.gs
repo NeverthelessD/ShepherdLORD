@@ -19,14 +19,14 @@ var NEW_COLS = ['ID', '연번', '가족ID', '관계', '신앙세대주', '이름
   '사진파일ID', '사진썸네일', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급',
   '수료식', '완료일', '수정일시', '수정코드', '전도회연결'];
 var PAT_COLS = ['ID', '이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일',
-  '사진파일ID', '사진썸네일', '직분', '최근통화', '수정일시', '수정코드', '상황메모기록'];
+  '사진파일ID', '사진썸네일', '직분', '최근통화', '수정일시', '수정코드', '상황메모기록', '완료일', '완료사유', '완료내용'];
 var LOG_COLS = ['시간', '구분', '이름', '내용', '코드'];
 
 // 사람이 고칠 수 있는 칸 (나머지는 서버가 관리)
 var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강',
   '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결'];
 var PAT_EDITABLE = ['이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일', '직분', '최근통화'];
-var PREG_COLS = ['ID', '이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분', '수정일시', '수정코드', '메모기록'];
+var PREG_COLS = ['ID', '이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분', '수정일시', '수정코드', '메모기록', '완료일'];
 var PREG_EDITABLE = ['이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분'];
 
 var SETTING_CODE_MASTER = '마스터 코드';
@@ -532,7 +532,7 @@ function auth_(token) {
 }
 
 // 새 버전에서 늘어난 칸(수료식, 완료일 등)을 시트에 자동으로 더해요
-var SCHEMA = '9';
+var SCHEMA = '10';
 function migrate_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('schema') === SCHEMA) return;
@@ -1131,4 +1131,50 @@ function fillMissions_() {
     var m = autoMission_(r['성별'], r['연생']);
     if (m) writeRow_(sh, findRow_(sh, r['ID']), { '전도회': m });
   });
+}
+
+/* ---------- 마무리(완료) : 환우 회복·소천·기타 / 임신 출산 ----------
+   data 가 없으면(null) 진행 중으로 되돌려요. 메모 기록은 그대로 둬요. */
+var FINISH_REASONS = ['회복', '소천', '기타'];
+function finishCare(token, kind, id, data) {
+  var K = MEMO_KIND[kind];
+  if (!K) throw new Error('잘못된 요청이에요.');
+  var roles = auth_(token);
+  need_(roles, K.role);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = sheet_(K.sheet);
+    var row = findRow_(sh, id);
+    if (row < 0) throw new Error('찾을 수 없어요. 새로고침해 주세요.');
+    var cur = readRows_(K.sheet).filter(function (r) { return r['ID'] === String(id); })[0];
+    var o = {}, msg;
+    if (!data) {
+      o['완료일'] = '';
+      if (kind === 'pat') { o['완료사유'] = ''; o['완료내용'] = ''; }
+      msg = '진행 중으로 되돌림';
+    } else {
+      var d = String(data.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error(kind === 'pat' ? '완료 날짜를 골라 주세요.' : '출산일을 골라 주세요.');
+      o['완료일'] = d;
+      if (kind === 'pat') {
+        var reason = String(data.reason || '');
+        if (FINISH_REASONS.indexOf(reason) < 0) throw new Error('회복 · 소천 · 기타 중에서 골라 주세요.');
+        o['완료사유'] = reason;
+        o['완료내용'] = safe_(String(data.note || '').trim(), 100);
+        msg = '완료(' + reason + (o['완료내용'] ? ': ' + o['완료내용'] : '') + ') · ' + d;
+      } else {
+        if (data.sex && ['아들', '딸'].indexOf(data.sex) >= 0) o['아기성별'] = data.sex;
+        msg = '출산 완료 · ' + d;
+      }
+    }
+    o['수정일시'] = now_();
+    o['수정코드'] = ROLE_LABEL[by_(roles, K.role)];
+    writeRow_(sh, row, o);
+    log_(K.label, cur['이름'], msg, by_(roles, K.role));
+    bumpVersion_();
+    return { ok: true, row: o };
+  } finally {
+    lock.releaseLock();
+  }
 }
