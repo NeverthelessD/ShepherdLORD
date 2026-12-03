@@ -149,8 +149,47 @@ namespace ShepherdLORD
             core.ProcessFailed += (s, a) => { Log.Write("화면 엔진 문제: " + a.ProcessFailedKind + " → 다시 열기"); BeginInvoke((Action)GoApp); };
 
             ShowLoading();
-            if (smokeDir == null) _ = CheckUpdateQuietly();
+            if (smokeDir == null) { _ = CheckUpdateQuietly(); WatchNewDay(); }
             else _ = SmokeWatchdog();
+        }
+
+        // ── 날짜가 바뀌면 새로고침 ──
+        // 앱을 끄지 않고 며칠씩 켜 두면 화면이 처음 연 날 그대로 남아요("이번 주 챙길 사람", 나이 등).
+        // 날짜가 바뀐 걸 알면 앱 화면을 다시 불러와요. 지금 쓰고 있는 중(창이 앞에 있고 5분 안에 손댐)이면
+        // 적던 내용이 사라지지 않게 기다렸다가, 잠시 손을 떼거나 다른 창에 갔다 돌아올 때 새로고침해요.
+        private DateTime loadedDay = DateTime.MinValue;
+        private Timer dayTimer;
+
+        private void WatchNewDay()
+        {
+            dayTimer = new Timer { Interval = 5 * 60 * 1000 };
+            dayTimer.Tick += (s, a) => RefreshIfNewDay(false, "정기 확인");
+            dayTimer.Start();
+            Activated += (s, a) => RefreshIfNewDay(true, "창으로 돌아옴");
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            Microsoft.Win32.SystemEvents.TimeChanged += OnTimeChanged;
+        }
+
+        private void OnPowerModeChanged(object s, Microsoft.Win32.PowerModeChangedEventArgs a)
+        {
+            if (a.Mode == Microsoft.Win32.PowerModes.Resume && IsHandleCreated)
+                BeginInvoke((Action)(() => RefreshIfNewDay(false, "절전에서 깨어남")));
+        }
+
+        private void OnTimeChanged(object s, EventArgs a)
+        {
+            if (IsHandleCreated) BeginInvoke((Action)(() => RefreshIfNewDay(false, "시계 바뀜")));
+        }
+
+        private void RefreshIfNewDay(bool userReturned, string why)
+        {
+            if (smokeDir != null || !appRequested || loadedDay == DateTime.MinValue) return;
+            var today = DateTime.Today;
+            if (today == loadedDay) return;
+            bool inUse = Form.ActiveForm == this && WindowState != FormWindowState.Minimized && Native.IdleSeconds() < 300;
+            if (inUse && !userReturned) return;   // 쓰는 중 → 나중에
+            Log.Write("날짜가 바뀌어 새로고침 (" + loadedDay.ToString("yyyy-MM-dd") + " → " + today.ToString("yyyy-MM-dd") + ", " + why + ")");
+            GoApp();
         }
 
         private void ShowLoading()
@@ -163,6 +202,7 @@ namespace ShepherdLORD
         {
             if (web.CoreWebView2 == null) return;
             appRequested = true; appShown = false;
+            loadedDay = DateTime.Today;
             Log.Write("앱 주소 열기");
             web.CoreWebView2.Navigate(AppInfo.AppUrl);
         }

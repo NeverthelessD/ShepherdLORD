@@ -136,6 +136,21 @@ namespace ShepherdLORD
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+        [StructLayout(LayoutKind.Sequential)] private struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+        [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+        /// <summary>마지막으로 마우스 · 키보드를 쓴 뒤 지난 시간(초)</summary>
+        public static double IdleSeconds()
+        {
+            try
+            {
+                var li = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
+                if (!GetLastInputInfo(ref li)) return 0;
+                return unchecked((uint)Environment.TickCount - li.dwTime) / 1000.0;
+            }
+            catch { return 0; }
+        }
+
         public static void UseDarkTitleBar(IntPtr handle, bool dark)
         {
             try

@@ -380,6 +380,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         showLoading()
         if smokeDir == nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.checkUpdateQuietly() }
+            watchNewDay()
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 120) { self.smokeDone("smoke=fail timeout") }
         }
@@ -392,7 +393,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         Log.write("Dock 에서 다시 열기")
         window.makeKeyAndOrderFront(nil)
+        refreshIfNewDay(userReturned: true, why: "Dock 에서 다시 열기")
         return true
+    }
+
+    // 다른 앱을 쓰다가 이 앱으로 돌아왔을 때
+    func applicationDidBecomeActive(_ n: Notification) {
+        refreshIfNewDay(userReturned: true, why: "앱으로 돌아옴")
+    }
+
+    // MARK: 날짜가 바뀌면 새로고침
+    // 앱을 끄지 않고 Dock 에 며칠씩 켜 두면, 화면이 처음 연 날 그대로 남아요("이번 주 챙길 사람", 나이, 날짜 계산 등).
+    // 날짜가 바뀐 걸 알면 앱 화면을 다시 불러와요. 다만 지금 쓰고 있는 중(창이 앞에 있고 5분 안에 손댐)이면
+    // 적던 내용이 사라지지 않게 기다렸다가, 잠시 손을 떼거나 다른 앱에 갔다 돌아올 때 새로고침해요.
+
+    var loadedDay = ""
+    var dayTimer: Timer?
+
+    static func today() -> String {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current; f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+
+    func watchNewDay() {
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { _ in
+            self.refreshIfNewDay(userReturned: false, why: "자정 지남")
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            self.refreshIfNewDay(userReturned: false, why: "잠자기에서 깨어남")
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
+            self.refreshIfNewDay(userReturned: false, why: "화면 켜짐")
+        }
+        // 알림을 놓쳐도 5분마다 한 번 확인
+        let t = Timer(timeInterval: 300, repeats: true) { _ in self.refreshIfNewDay(userReturned: false, why: "정기 확인") }
+        t.tolerance = 60
+        RunLoop.main.add(t, forMode: .common)
+        dayTimer = t
+    }
+
+    /// 마지막으로 마우스 · 키보드를 쓴 뒤 지난 시간(초)
+    func idleSeconds() -> Double {
+        guard let any = CGEventType(rawValue: ~0) else { return 0 }
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
+    }
+
+    func refreshIfNewDay(userReturned: Bool, why: String) {
+        guard smokeDir == nil, updateTestDir == nil, appRequested, !loadedDay.isEmpty else { return }
+        let today = AppDelegate.today()
+        guard today != loadedDay else { return }
+        let inUse = NSApp.isActive && window.isVisible && !window.isMiniaturized && idleSeconds() < 300
+        if inUse && !userReturned { return }   // 쓰는 중 → 나중에
+        Log.write("날짜가 바뀌어 새로고침 (\(loadedDay) → \(today), \(why))")
+        goApp()
     }
 
     func applicationWillTerminate(_ n: Notification) { Log.write("앱 종료") }
@@ -443,6 +498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     @objc func goApp() {
         appRequested = true; appShown = false
+        loadedDay = AppDelegate.today()
         Log.write("앱 주소 열기")
         web.load(URLRequest(url: AppInfo.appURL))
     }
