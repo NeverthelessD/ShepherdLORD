@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 :root{--bg:#F6F4EF;--surface:#FFFFFF;--text:#1E2622;--sub:#5C6660;--line:#E4E0D8;--green:#2E6B57;--on-green:#FFFFFF;--green-bg:#E3EFE8;--green-text:#1F5242;--rose-bg:#F8E7E2;--rose-text:#8A3628;--amber-bg:#FBF0D9;--amber-text:#6E4A0E;--chip:#EFECE6;--pink-bg:#F6E6EE;--pink-text:#7A2E52}
 @media (prefers-color-scheme: dark){:root{--bg:#121715;--surface:#1C2320;--text:#EAEFEC;--sub:#A3ADA8;--line:#2C3531;--green:#7CC4A8;--on-green:#0F1F19;--green-bg:#1F3A30;--green-text:#A9DCC7;--rose-bg:#3D2420;--rose-text:#F2BDB2;--amber-bg:#3A2F17;--amber-text:#F0CF8A;--chip:#26302C;--pink-bg:#3A2230;--pink-text:#F2BFD6}}
@@ -195,6 +195,41 @@ nav.bottom button.on{color:var(--green);font-weight:500}
   nav.bottom .in{max-width:1040px}
   .fab{right:max(20px,calc(50% - 500px))}
 }
+
+/* 새가족부 전용 화면 (B 새싹길) */
+:root.nb{--bg:#EAF1EC;--surface:#FFFFFF;--sub:#53605A;--line:#D8E2DB;--chip:#E1EBE4;--green-bg:#D7E9DF;--amber-bg:#F7EBD0;--amber-text:#7A4E0E}
+@media (prefers-color-scheme: dark){:root.nb{--bg:#141916;--surface:#1D2420;--line:#2C3531;--chip:#26302C;--green-bg:#1F3A30;--amber-bg:#3A2F17;--amber-text:#F0CF8A}}
+.nb body{word-break:keep-all}
+.nb .serif{font-family:'Gowun Dodum',sans-serif;font-weight:400}
+.nb .item,.nb .card,.nb .home-card{border:0;border-radius:20px}
+.nb .item.open{box-shadow:inset 0 0 0 1.5px var(--green)}
+.nb .search{border:0;border-radius:16px;height:48px}
+.nb .filters button{border:0;height:36px;padding:0 16px}
+.nb .tabs{background:var(--surface)}
+.nb .tabs button.on{background:var(--green-bg);color:var(--green-text)}
+.nb .fab{bottom:calc(88px + env(safe-area-inset-bottom));box-shadow:0 6px 16px rgba(46,107,87,.25)}
+.nb .wrap{padding-bottom:120px}
+nav.pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:var(--surface);border-radius:999px;display:flex;gap:4px;padding:6px;box-shadow:0 6px 20px rgba(20,40,30,.14);z-index:6}
+nav.pill button{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:transparent;color:var(--sub);font-size:14px;display:flex;align-items:center;gap:8px}
+nav.pill button.on{background:var(--green-bg);color:var(--green-text);font-weight:700}
+nav.pill svg{width:20px;height:20px}
+.trk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%}
+.trk i{height:6px;border-radius:3px;background:var(--green-bg)}
+.trk i.on{background:var(--green)}
+.nb-sec{background:var(--surface);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.nb-sec h2{margin:0;font-family:'Gowun Dodum',sans-serif;font-weight:400;font-size:19px}
+.grow{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+.grow:before{content:'';position:absolute;left:12.5%;right:12.5%;top:5px;height:2px;background:var(--green)}
+.grow div{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px}
+.grow i{width:12px;height:12px;border-radius:50%;background:var(--green)}
+.grow b{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.grow span{font-size:12px;color:var(--sub)}
+.nrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:0;border-radius:14px;background:var(--bg);color:var(--text);font:inherit;text-align:left}
+.nrow .dd{width:44px;height:44px;flex-shrink:0;border-radius:12px;background:var(--amber-bg);color:var(--amber-text);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.nrow .tt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.5}
+.nrow .tt b{font-weight:500;font-size:15px}
+.nrow .tt span{font-size:13px;color:var(--sub)}
+.nb-reg{min-height:56px;border:0;border-radius:18px;background:var(--green);color:var(--on-green);font-size:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;box-shadow:0 6px 16px rgba(46,107,87,.22)}
 </style>
 </head>
 <body>
@@ -224,6 +259,10 @@ var ORDERS = ['첫째', '둘째', '셋째', '넷째 이상'];
 var STATUSES = ['입원', '통원치료', '재활', '가료', '요양', '정기검진', '그 외'];
 var RELATIONS = ['본인', '남편', '아내', '아들', '딸', '아버지', '어머니', '형제자매', '기타'];
 var app = document.getElementById('app');
+var YB_EDITION = 'main'; // 새가족부 주소(?app=new)로 열면 서버가 'new'로 바꿔요
+var NB = YB_EDITION === 'new';
+var TK = NB ? 'yb_token_nb' : TK;   // 새가족부 화면은 로그인을 따로 기억해요
+if (NB) document.documentElement.classList.add('nb');
 
 function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -409,7 +448,7 @@ function call(fn, args, quiet) {
 function handleError(e, quiet) {
   var msg = (e && e.message) || String(e || '');
   if (msg.indexOf('NEED_CODE') >= 0) {
-    S.token = null; S.roles = []; S.data = null; store('yb_token', null);
+    S.token = null; S.roles = []; S.data = null; store(TK, null);
     S.loginMsg = '로그인이 풀렸어요. 접속 코드가 바뀌었거나 오래 쓰지 않았을 수 있어요. 다시 입력해 주세요.';
     go('login');
     return;
@@ -442,7 +481,7 @@ function confirmBox(msg, okLabel) {
 }
 
 function loadData(quiet) {
-  return call('getData', [S.token], quiet).then(function (d) {
+  return call('getData', [S.token, YB_EDITION], quiet).then(function (d) {
     S.data = d; S.roles = d.roles || []; S.version = d.version; S.lastSync = new Date();
     if (!S.dirty) S.draftKey = null;
     return d;
@@ -452,6 +491,7 @@ function loadData(quiet) {
 /* ---------- 화면 전환 ---------- */
 function isForm() { return S.screen === 'newRegister' || S.screen === 'patDetail' || S.screen === 'pregDetail' || (S.screen === 'newDetail' && canEditNew()); }
 function go(screen, params) {
+  if (NB && (/^(pat|preg|prayer)/.test(screen) || (screen === 'login' && S.token))) { screen = 'home'; params = {}; }
   S.screen = screen; S.params = params || {}; S.draftKey = null; S.dirty = false; S.err = {}; S.memo = null; S.fin = null;
   render();
   window.scrollTo(0, 0);
@@ -471,6 +511,10 @@ function render() {
 function rerender() { var y = window.scrollY; render(); window.scrollTo(0, y); }
 
 function nav(active) {
+  if (NB) {
+    var p = function (id, icon, label) { return '<button type="button" data-act="nav" data-to="' + id + '" class="' + (active === id ? 'on' : '') + '"' + (active === id ? ' aria-current="page"' : '') + '>' + icon + label + '</button>'; };
+    return '<nav class="pill" aria-label="메뉴">' + p('home', I.home, '홈') + p('newList', I.sprout, '새가족') + '</nav>';
+  }
   function b(id, icon, label) {
     return '<button type="button" data-act="nav" data-to="' + id + '" class="' + (active === id ? 'on' : '') + '"' + (active === id ? ' aria-current="page"' : '') + '>' + icon + label + '</button>';
   }
@@ -498,11 +542,12 @@ R.login = function () {
   return '' +
     '<div class="top">' + (adding ? '<button type="button" class="ibtn" data-act="nav" data-to="home" aria-label="홈으로">' + I.back + '</button>' : '<span></span>') + '<span></span></div>' +
     '<div class="pad" style="display:flex;flex-direction:column;align-items:center;gap:20px;padding-bottom:24px">' +
-      '<span class="home-card ico" style="width:64px;height:64px;padding:0;border:0;background:var(--green-bg);color:var(--green-text);align-items:center;justify-content:center;border-radius:20px">' + I.lock.replace('width="18" height="18"', 'width="30" height="30"') + '</span>' +
+      (NB ? '<span class="home-card ico" style="width:64px;height:64px;padding:0;border:0;background:var(--green);color:var(--on-green);align-items:center;justify-content:center;border-radius:20px">' + I.sprout.replace('width="22" height="22"', 'width="32" height="32"') + '</span>'
+        : '<span class="home-card ico" style="width:64px;height:64px;padding:0;border:0;background:var(--green-bg);color:var(--green-text);align-items:center;justify-content:center;border-radius:20px">' + I.lock.replace('width="18" height="18"', 'width="30" height="30"') + '</span>') +
       '<div style="text-align:center;display:flex;flex-direction:column;gap:6px">' +
         '<span class="muted" style="font-size:13px">영복교회</span>' +
-        '<h1 class="serif" style="margin:0;font-size:28px">' + (adding ? '코드 추가' : '성도 돌봄') + '</h1>' +
-        '<p class="muted" style="margin:4px 0 0;font-size:14px;line-height:1.6">' + (adding ? '다른 코드를 입력하면 볼 수 있는 화면이 늘어나요.' : '받은 접속 코드를 입력해 주세요.<br>코드에 따라 볼 수 있는 화면이 정해져요.') + '</p>' +
+        '<h1 class="serif" style="margin:0;font-size:28px">' + (NB ? '새가족부' : (adding ? '코드 추가' : '성도 돌봄')) + '</h1>' +
+        '<p class="muted" style="margin:4px 0 0;font-size:14px;line-height:1.6">' + (NB ? '새가족부 접속 코드를 입력해 주세요.' : (adding ? '다른 코드를 입력하면 볼 수 있는 화면이 늘어나요.' : '받은 접속 코드를 입력해 주세요.<br>코드에 따라 볼 수 있는 화면이 정해져요.')) + '</p>' +
       '</div>' +
       '<label class="sr" for="codeInput">접속 코드</label>' +
       '<input id="codeInput" class="sr" type="password" inputmode="numeric" autocomplete="off" data-code="1" value="' + esc(S.code) + '">' +
@@ -515,6 +560,7 @@ R.login = function () {
 };
 
 R.home = function () {
+  if (NB) return R.homeNb();
   var d = S.data || {};
   var parts = [];
   var now = new Date();
@@ -586,6 +632,51 @@ R.home = function () {
   return parts.join('') + nav('home');
 };
 
+/* 새가족부 전용 홈 (B 새싹길) */
+R.homeNb = function () {
+  var d = S.data || {};
+  var now = new Date();
+  var dateStr = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + ['일', '월', '화', '수', '목', '금', '토'][now.getDay()] + '요일';
+  var sync = S.lastSync ? (Date.now() - S.lastSync.getTime() < 60000 ? '방금 동기화됨' : pad2(S.lastSync.getHours()) + ':' + pad2(S.lastSync.getMinutes()) + ' 동기화') : '';
+  var fams = families().filter(function (f) { return !famDone(f); });
+  var list = [].concat.apply([], fams.map(function (f) { return f.all; }));
+  var started = list.filter(function (p) { return eduCount(p) > 0; }).length;
+  var grad = list.filter(function (p) { return eduCount(p) === 4; }).length;
+  var farm = list.filter(function (p) { return p['목장연결'] === 'Y'; }).length;
+  var todo = careTodo().filter(function (t) { return t.kind === 'new'; });
+  var show = S.todoAll ? todo : todo.slice(0, 5);
+  var parts = [];
+  parts.push('<div class="pad stack" style="padding-top:32px;gap:16px">');
+  parts.push('<header style="display:flex;align-items:center;gap:12px;padding:0 4px 8px">' +
+    '<span style="width:48px;height:48px;flex-shrink:0;border-radius:16px;background:var(--green);color:var(--on-green);display:flex;align-items:center;justify-content:center">' + I.sprout.replace('width="22" height="22"', 'width="26" height="26"') + '</span>' +
+    '<div style="display:flex;flex-direction:column;flex:1;min-width:0"><h1 class="serif" style="margin:0;font-size:28px;line-height:1.3;letter-spacing:-.01em">새가족부</h1>' +
+    '<span class="muted" style="font-size:13px">' + dateStr + ' · <span id="syncLabel">' + esc(sync) + '</span></span></div>' +
+    (canEditNew() ? '' : '<span class="chip gray">보기 전용</span>') + '</header>');
+  parts.push('<button type="button" class="nb-sec" style="border:0;text-align:left;color:var(--text);font:inherit;width:100%" data-act="nav" data-to="newList">' +
+    '<span style="display:flex;justify-content:space-between;align-items:baseline;width:100%"><span class="serif" style="font-size:19px">자라는 중</span><span class="muted" style="font-size:13px">' + fams.length + '가정 · ' + list.length + '명 ' + '</span></span>' +
+    '<span class="grow" style="width:100%">' +
+      [[list.length, '등록'], [started, '교육 시작'], [grad, '4강 수료'], [farm, '목장 연결']].map(function (x) { return '<div><i></i><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') +
+    '</span></button>');
+  if (canEditNew()) parts.push('<button type="button" class="nb-reg" data-act="newRegister">' + I.plus + '새가족 등록하기</button>');
+  var t = '<section class="nb-sec" style="padding:20px 12px 12px;gap:8px" aria-label="이번 주 연락하기"><h2 style="margin:0 8px 4px">이번 주 연락하기</h2>';
+  if (!todo.length) t += '<p class="muted" style="margin:0 8px 8px;font-size:14px">이번 주는 오래 멈춘 가정이 없어요.</p>';
+  t += show.map(function (x) {
+    return '<button type="button" class="nrow" data-act="openNew" data-id="' + esc(x.id) + '"><span class="dd">' + (x.days ? x.days + '일' : '멈춤') + '</span>' +
+      '<span class="tt"><b>' + esc(x.name) + '</b><span>' + esc(x.sub) + '</span></span><span class="muted">' + I.right + '</span></button>';
+  }).join('');
+  if (todo.length > 5) t += '<button type="button" class="todo-more" style="border-top:0" data-act="todoMore">' + (S.todoAll ? '접기' : (todo.length - 5) + '가정 더 보기') + '</button>';
+  parts.push(t + '</section>');
+  var logs = (d.log || []).slice(0, 5);
+  if (logs.length) {
+    parts.push('<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><h2 class="muted" style="margin:0 4px;font-size:14px;font-weight:500">최근 변경</h2><div class="log" style="border:0;border-radius:20px">' +
+      logs.map(function (l) { return '<div><span>' + esc(l['이름']) + ' ' + esc(l['내용']) + '</span><span class="muted" style="white-space:nowrap">' + esc(relTime(l['시간'])) + '</span></div>'; }).join('') +
+      '</div></div>');
+  }
+  parts.push('<div style="text-align:center"><button type="button" class="linkbtn" style="color:var(--sub)" data-act="logout">이 기기에서 나가기</button></div>');
+  parts.push(footer() + '</div>');
+  return parts.join('') + nav('home');
+};
+
 function lockedCard(title, icon, tone, text) {
   var bg = 'var(--' + tone + '-bg)', fg = 'var(--' + tone + '-text)';
   return '<button type="button" class="home-card" data-act="nav" data-to="login">' +
@@ -595,6 +686,14 @@ function lockedCard(title, icon, tone, text) {
 }
 
 /* 새가족 목록 */
+// 새가족부 화면: 1강 · 2강 · 3강 · 4강 · 수료식 · 목장 6칸 새싹 줄기 + 다음 할 일
+function nbTrack(p) {
+  var steps = [['1강', !!p['1강']], ['2강', !!p['2강']], ['3강', !!p['3강']], ['4강', !!p['4강']], ['수료식', !!p['수료식']], ['목장 연결', p['목장연결'] === 'Y']];
+  var c = eduCount(p), next = steps.filter(function (x) { return !x[1]; })[0];
+  var left = p['완료일'] ? '모두 마쳤어요' : (c === 4 ? (p['수료식'] ? '수료했어요' : '4강까지 마쳤어요') : (c ? EDU.filter(function (k) { return p[k]; }).pop() + '까지' : '교육 시작 전'));
+  return '<span class="trk" role="img" aria-label="' + steps.map(function (x) { return x[0] + (x[1] ? ' 완료' : ' 전'); }).join(', ') + '">' + steps.map(function (x) { return '<i class="' + (x[1] ? 'on' : '') + '"></i>'; }).join('') + '</span>' +
+    '<span class="muted small" style="display:flex;justify-content:space-between;gap:8px"><span>' + left + '</span>' + (next && !p['완료일'] ? '<span>다음: ' + next[0] + '</span>' : '') + '</span>';
+}
 function famMatches(f) {
   if ((S.tabNew === 'done') !== famDone(f)) return false;
   if (S.yearNew !== 'all' && famYear(f) !== S.yearNew) return false;
@@ -628,7 +727,8 @@ function newItems() {
         '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">' +
           '<span class="row-between"><span style="font-size:16px;font-weight:700">' + esc(p['이름']) + ' <span class="muted" style="font-size:13px;font-weight:400">' + esc(meta) + '</span></span><span class="muted small" style="white-space:nowrap">' + esc(shortDate(p['등록일'])) + '</span></span>' +
           (sub ? '<span class="muted small">' + esc(sub) + '</span>' : '') +
-          '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="edu" aria-label="새가족교육 ' + eduCount(p) + '강 완료">' + edu + '</span>' +
+          (NB ? nbTrack(p) : '') +
+          '<span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + (NB ? '' : '<span class="edu" aria-label="새가족교육 ' + eduCount(p) + '강 완료">' + edu + '</span>') +
             misChip(p) + '<span class="chip ' + (linked ? 'green' : 'amber') + '" style="font-size:11px;padding:2px 8px">' + esc(linked ? p['목장'] : '목장 미연결') + '</span>' +
             (p['수료식'] ? '<span class="chip green" style="font-size:11px;padding:2px 8px">수료식</span>' : '') +
             (isFam ? '<span class="chip plain" style="font-size:11px;padding:2px 8px">가족 ' + f.all.length + '</span>' : '') +
@@ -659,7 +759,7 @@ R.newList = function () {
   }).join('');
   return '<div class="pad stack" style="padding-top:20px;padding-bottom:12px;gap:12px">' +
       '<div class="row-between" style="align-items:center"><div style="display:flex;align-items:baseline;gap:8px"><h1 class="serif" style="margin:0;font-size:26px">새가족</h1><span class="muted" style="font-size:14px">' + fams.length + '가정 · ' + people + '명</span></div>' +
-        (canEditNew() ? '<span style="display:flex;gap:6px;align-items:center"><button type="button" class="chip plain" data-act="openUpload">' + I.upload + '엑셀로 등록</button><span class="chip green">편집 가능</span></span>' : '<button type="button" class="chip gray" data-act="nav" data-to="login">' + I.lock.replace(/18/g, '14') + ' 보기 전용 · 코드 입력</button>') + '</div>' +
+        (canEditNew() ? '<span style="display:flex;gap:6px;align-items:center"><button type="button" class="chip plain" data-act="openUpload">' + I.upload + '엑셀로 등록</button><span class="chip green">편집 가능</span></span>' : (NB ? '<span class="chip gray">보기 전용</span>' : '<button type="button" class="chip gray" data-act="nav" data-to="login">' + I.lock.replace(/18/g, '14') + ' 보기 전용 · 코드 입력</button>')) + '</div>' +
       '<label class="search">' + I.search + '<input type="search" placeholder="이름, 인도자로 찾기" aria-label="새가족 검색" data-q="new" value="' + esc(S.qNew) + '"></label>' +
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + tabs + yearSel + '</div>' +
       (S.tabNew === 'active' ? '<div class="filters">' + filters + '</div>' : '') +
@@ -1283,7 +1383,7 @@ function careTodo() {
     var last = [h['등록일'], h['1강'], h['2강'], h['3강'], h['4강']].filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x || ''); }).sort().pop();
     var since = dayDiff(last), reg = dayDiff(h['등록일']);
     if (since === null || since > -28) return;
-    out.push({ score: 10, kind: 'new', id: h.ID, icon: 'sprout', tone: 'green', name: h['이름'], sub: '등록 ' + Math.max(1, Math.floor(-reg / 7) + 1) + '주째 · ' + (c ? c + '강까지 수강' : '교육 시작 전'), dd: '멈춤', amber: true });
+    out.push({ score: 10, kind: 'new', id: h.ID, icon: 'sprout', tone: 'green', name: h['이름'], sub: '등록 ' + Math.max(1, Math.floor(-reg / 7) + 1) + '주째 · ' + (c ? c + '강까지 수강' : '교육 시작 전'), dd: '멈춤', days: -since, amber: true });
   });
   return out.sort(function (a, b) { return a.score - b.score || (a.name < b.name ? -1 : 1); });
 }
@@ -1618,7 +1718,7 @@ var A = {
     confirmBox('이 기기에서 나갈까요? 다시 쓰려면 코드를 입력해야 해요.', '나가기').then(function (ok) {
       if (!ok) return;
       var t = S.token;
-      S.token = null; S.roles = []; S.data = null; store('yb_token', null);
+      S.token = null; S.roles = []; S.data = null; store(TK, null);
       call('logout', [t], true).catch(function () {});
       S.loginMsg = ''; go('login');
     });
@@ -1884,10 +1984,10 @@ document.addEventListener('keydown', function (e) {
 function submitCode() {
   if (S.code.length < 4) { S.loginMsg = '코드를 끝까지 입력해 주세요.'; rerender(); return; }
   var code = S.code;
-  call('login', [code, DEVICE, S.token || '']).then(function (res) {
+  call('login', [code, DEVICE, S.token || '', YB_EDITION]).then(function (res) {
     S.code = '';
     if (!res.ok) { S.loginMsg = res.msg; rerender(); return; }
-    S.token = res.token; S.roles = res.roles; store('yb_token', res.token);
+    S.token = res.token; S.roles = res.roles; store(TK, res.token);
     S.loginMsg = '';
     return loadData().then(function () {
       go((res.added === 'newEdit' || res.added === 'newView') ? 'newList' : 'home');
@@ -1910,7 +2010,7 @@ setInterval(poll, 30000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
 
 /* ---------- 시작 ---------- */
-S.token = load('yb_token');
+S.token = load(TK);
 if (S.token) {
   render();
   loadData(true).then(function () { go('home'); }).catch(function () { if (S.screen === 'loading') go('login'); });

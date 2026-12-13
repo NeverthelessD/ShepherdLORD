@@ -330,10 +330,20 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
   return { done: done, errors: errors, famCount: famCount };
 }
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle(APP_NAME)
+// 주소 끝에 ?app=new 를 붙이면 새가족부 전용 화면(새가족만, 새가족 코드로만 들어감)
+function doGet(e) {
+  var nb = !!(e && e.parameter && e.parameter.app === 'new');
+  var out = HtmlService.createHtmlOutputFromFile('Index');
+  if (nb) out.setContent(out.getContent().replace("var YB_EDITION = 'main';", "var YB_EDITION = 'new';"));
+  return out
+    .setTitle(nb ? '영복교회 새가족부' : APP_NAME)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+}
+
+// 새가족부 화면에서는 새가족 권한만 써요(혹시 다른 권한이 섞여 와도 걸러요)
+function editionRoles_(roles, edition) {
+  if (edition !== 'new') return roles;
+  return roles.filter(function (r) { return r === 'newView' || r === 'newEdit'; });
 }
 
 /* ---------- 설정 ---------- */
@@ -408,7 +418,7 @@ function codeEquals_(stored, code) {
 // 마스터 코드로 들어온 사람은 기록에 "마스터 코드"로 남겨요
 function by_(roles, role) { return roles.indexOf('master') >= 0 ? 'master' : role; }
 
-function login(code, deviceId, existingToken) {
+function login(code, deviceId, existingToken, edition) {
   code = String(code || '').replace(/\s/g, '');
   deviceId = String(deviceId || 'none').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'none';
   var cache = CacheService.getScriptCache();
@@ -432,6 +442,9 @@ function login(code, deviceId, existingToken) {
       return { ok: false, msg: '코드가 맞지 않아요. (' + (DEVICE_MAX_FAILS - n) + '번 남음)' };
     }
     cache.remove('fail_' + deviceId);
+    if (edition === 'new' && role !== 'newEdit' && role !== 'newView') {
+      return { ok: false, msg: '새가족부 코드를 입력해 주세요.' };
+    }
     var sess = existingToken ? readToken_(existingToken) : null;
     var token = sess && sess.codes ? existingToken : newToken_();
     var codes = sess && sess.codes ? sess.codes : {};
@@ -637,8 +650,8 @@ function getVersion(token) {
   return PropertiesService.getScriptProperties().getProperty('ver') || '0';
 }
 
-function getData(token) {
-  var roles = auth_(token);
+function getData(token, edition) {
+  var roles = editionRoles_(auth_(token), edition);
   var out = {
     roles: roles,
     today: today_(),
