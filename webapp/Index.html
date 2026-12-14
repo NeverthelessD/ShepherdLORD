@@ -196,6 +196,21 @@ nav.bottom button.on{color:var(--green);font-weight:500}
   .fab{right:max(20px,calc(50% - 500px))}
 }
 
+
+/* 사진 맞추기 (올리기 전 크기 · 위치 · 돌리기) */
+.modal.crop .box{max-width:400px;gap:16px;align-items:center}
+.crop h2{margin:0;font-size:18px;align-self:flex-start}
+.crop .hint{margin:0;font-size:13px;line-height:1.6;color:var(--sub);align-self:flex-start;word-break:keep-all}
+.crop .view{position:relative;width:min(260px,62vw);aspect-ratio:5/6;border-radius:22px;overflow:hidden;background:#1E2622;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;outline:none}
+.crop .view:focus-visible{box-shadow:0 0 0 3px var(--green)}
+.crop .view.drag{cursor:grabbing}
+.crop .view img{position:absolute;left:0;top:0;max-width:none;transform-origin:center;pointer-events:none;-webkit-user-drag:none}
+.crop .view:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:22px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);background:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)) 33.33% 0/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)) 66.66% 0/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)) 0 33.33%/100% 1px no-repeat,linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)) 0 66.66%/100% 1px no-repeat}
+.crop .zoom{display:flex;align-items:center;gap:8px;width:100%}
+.crop .zoom input{flex:1;accent-color:var(--green);min-height:44px}
+.crop .ib{width:44px;height:44px;flex-shrink:0;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);display:flex;align-items:center;justify-content:center}
+.crop .acts{width:100%}
+.crop .acts .btn{min-height:48px;font-size:15px}
 /* 새가족부 전용 화면 (B 새싹길) */
 :root.nb{--bg:#EAF1EC;--surface:#FFFFFF;--sub:#53605A;--line:#D8E2DB;--chip:#E1EBE4;--green-bg:#D7E9DF;--amber-bg:#F7EBD0;--amber-text:#7A4E0E}
 @media (prefers-color-scheme: dark){:root.nb{--bg:#141916;--surface:#1D2420;--line:#2C3531;--chip:#26302C;--green-bg:#1F3A30;--amber-bg:#3A2F17;--amber-text:#F0CF8A}}
@@ -424,6 +439,8 @@ var I = {
   care: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M9.5 11.5h5M12 9v5"/></svg>',
   lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
   search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+  minus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+  rotate: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   cam: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   cal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
@@ -1659,12 +1676,12 @@ var C = {
   regHead: function (el) { var i = Number(el.getAttribute('data-i')); S.draft.members.forEach(function (m, j) { m['신앙세대주'] = j === i ? 'Y' : 'N'; }); S.dirty = true; rerender(); },
   regPhoto: function (el) {
     var i = Number(el.getAttribute('data-i'));
-    readPhoto(el.files[0]).then(function (ph) { if (ph) { S.draft.members[i].photo = ph; S.dirty = true; rerender(); } });
+    readPhoto(el.files[0], el).then(function (ph) { if (ph) { S.draft.members[i].photo = ph; S.dirty = true; rerender(); } });
   },
-  patPendingPhoto: function (el) { readPhoto(el.files[0]).then(function (ph) { if (ph) { S.draft.pendingPhoto = ph; S.dirty = true; rerender(); } }); },
+  patPendingPhoto: function (el) { readPhoto(el.files[0], el).then(function (ph) { if (ph) { S.draft.pendingPhoto = ph; S.dirty = true; rerender(); } }); },
   photo: function (el) {
     var kind = el.getAttribute('data-kind'), id = S.params.id;
-    readPhoto(el.files[0]).then(function (ph) {
+    readPhoto(el.files[0], el).then(function (ph) {
       if (!ph) return;
       return call('uploadPhoto', [S.token, kind, id, ph.full, ph.thumb]).then(function () {
         S.photo[kind + id] = { stamp: 'fresh', src: ph.full };
@@ -1682,28 +1699,142 @@ document.addEventListener('change', function (e) {
   if (ch && C[ch]) C[ch](el);
 });
 
-function readPhoto(file) {
+// 사진 고르기 → 맞추기 창(크기 · 위치 · 돌리기) → 5:6 으로 잘라 원본 1000×1200, 썸네일 134×160
+var CROP_W = 1000, CROP_H = 1200;
+function readPhoto(file, inputEl) {
+  if (inputEl) inputEl.value = '';   // 같은 사진을 다시 골라도 열리게
   if (!file) return Promise.resolve(null);
   if (!/^image\//.test(file.type)) { toast('사진 파일을 골라 주세요.'); return Promise.resolve(null); }
   return new Promise(function (resolve) {
     var fr = new FileReader();
     fr.onload = function () {
       var img = new Image();
-      img.onload = function () {
-        function draw(max, q) {
-          var s = Math.min(1, max / Math.max(img.width, img.height));
-          var c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          return c.toDataURL('image/jpeg', q);
-        }
-        resolve({ full: draw(1200, 0.82), thumb: draw(160, 0.7) });
-      };
+      img.onload = function () { cropPhoto(img).then(resolve); };
       img.onerror = function () { toast('이 사진은 읽을 수 없어요. 다른 사진으로 해 주세요.'); resolve(null); };
       img.src = fr.result;
     };
     fr.onerror = function () { resolve(null); };
     fr.readAsDataURL(file);
+  });
+}
+
+function cropPhoto(img) {
+  return new Promise(function (resolve) {
+    var back = document.activeElement;
+    var m = document.createElement('div');
+    m.className = 'modal crop';
+    m.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-labelledby="cropTitle">' +
+      '<h2 id="cropTitle">사진 맞추기</h2>' +
+      '<p class="hint">끌어서 옮기고, 아래 막대로 크기를 맞춰요. 두 손가락이나 마우스 휠로도 돼요.</p>' +
+      '<div class="view" tabindex="0" aria-label="사진 위치. 화살표 키로 옮기고 + − 키로 크기를 바꿔요"><img alt="" draggable="false"></div>' +
+      '<div class="zoom"><button type="button" class="ib" data-c="out" aria-label="작게">' + I.minus + '</button>' +
+      '<input type="range" min="1" max="4" step="0.01" value="1" aria-label="사진 크기">' +
+      '<button type="button" class="ib" data-c="in" aria-label="크게">' + I.plus + '</button>' +
+      '<button type="button" class="ib" data-c="rot" aria-label="오른쪽으로 돌리기" title="돌리기">' + I.rotate + '</button></div>' +
+      '<div class="acts"><button type="button" class="btn line" data-c="cancel">취소</button><button type="button" class="btn" data-c="ok">이 사진 쓰기</button></div></div>';
+    document.body.appendChild(m);
+    var view = m.querySelector('.view'), el = m.querySelector('img'), range = m.querySelector('input');
+    el.src = img.src;
+    var W = 0, H = 0, z = 1, x = 0, y = 0, rot = 0;
+    function dims() { return rot % 180 ? [img.height, img.width] : [img.width, img.height]; }
+    function scale() { var d = dims(); return Math.max(W / d[0], H / d[1]) * z; }
+    function clamp() {
+      var d = dims(), s = scale();
+      var mx = Math.max(0, (d[0] * s - W) / 2), my = Math.max(0, (d[1] * s - H) / 2);
+      x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+    }
+    function draw() {
+      clamp();
+      var s = scale(), w = img.width * s, h = img.height * s;
+      el.style.width = w + 'px'; el.style.height = h + 'px';
+      el.style.transform = 'translate(' + (W / 2 + x - w / 2) + 'px,' + (H / 2 + y - h / 2) + 'px) rotate(' + rot + 'deg)';
+      range.value = z;
+    }
+    function zoomTo(nz, px, py) {   // px, py: 가운데에서 본 손가락 · 마우스 위치
+      nz = Math.max(1, Math.min(4, nz));
+      var r = nz / z; px = px || 0; py = py || 0;
+      x = px + (x - px) * r; y = py + (y - py) * r; z = nz; draw();
+    }
+    function fit() { var b = view.getBoundingClientRect(); W = b.width; H = b.height; draw(); }
+    fit();
+    // 끌기 · 두 손가락 확대
+    var pts = {}, last = null;
+    function info() {
+      var k = Object.keys(pts), b = view.getBoundingClientRect();
+      if (k.length === 1) return { cx: pts[k[0]].x, cy: pts[k[0]].y, d: 0 };
+      var a = pts[k[0]], c = pts[k[1]];
+      return { cx: (a.x + c.x) / 2, cy: (a.y + c.y) / 2, d: Math.hypot(a.x - c.x, a.y - c.y), b: b };
+    }
+    view.addEventListener('pointerdown', function (e) {
+      view.setPointerCapture(e.pointerId); pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      view.classList.add('drag'); last = info(); e.preventDefault();
+    });
+    view.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var now = info();
+      if (last && Object.keys(pts).length === (last.d ? 2 : 1)) {
+        x += now.cx - last.cx; y += now.cy - last.cy;
+        if (now.d && last.d) { var b = view.getBoundingClientRect(); zoomTo(z * now.d / last.d, now.cx - b.left - W / 2, now.cy - b.top - H / 2); }
+        else draw();
+      }
+      last = now;
+    });
+    function up(e) { delete pts[e.pointerId]; last = Object.keys(pts).length ? info() : null; if (!last) view.classList.remove('drag'); }
+    view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+    view.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var b = view.getBoundingClientRect();
+      zoomTo(z * Math.exp(-e.deltaY * 0.0015), e.clientX - b.left - W / 2, e.clientY - b.top - H / 2);
+    }, { passive: false });
+    range.addEventListener('input', function () { zoomTo(Number(range.value)); });
+    window.addEventListener('resize', fit);
+    function done(ok) {
+      window.removeEventListener('resize', fit);
+      document.removeEventListener('keydown', key, true);
+      var out = null;
+      if (ok) {
+        var make = function (cw, ch, q) {
+          var c = document.createElement('canvas'), g = c.getContext('2d'), k = cw / W, s = scale() * k;
+          c.width = cw; c.height = ch;
+          g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cw, ch);
+          g.imageSmoothingQuality = 'high';
+          g.translate(cw / 2 + x * k, ch / 2 + y * k); g.rotate(rot * Math.PI / 180);
+          g.drawImage(img, -img.width * s / 2, -img.height * s / 2, img.width * s, img.height * s);
+          return c.toDataURL('image/jpeg', q);
+        };
+        out = { full: make(CROP_W, CROP_H, 0.82), thumb: make(134, 160, 0.72) };
+      }
+      m.remove();
+      if (back && back.focus) try { back.focus(); } catch (er) {}
+      resolve(out);
+    }
+    function key(e) {
+      var st = 24;
+      if (e.key === 'Escape') done(false);
+      else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') done(true);
+      else if (e.target === view && /^Arrow/.test(e.key)) { if (e.key === 'ArrowLeft') x += st; if (e.key === 'ArrowRight') x -= st; if (e.key === 'ArrowUp') y += st; if (e.key === 'ArrowDown') y -= st; draw(); }
+      else if (e.key === '+' || e.key === '=') zoomTo(z + 0.2);
+      else if (e.key === '-' || e.key === '_') zoomTo(z - 0.2);
+      else if (e.key === 'Tab') {   // 창 안에서만 돌기
+        var f = [].slice.call(m.querySelectorAll('button, input, [tabindex="0"]')), i = f.indexOf(document.activeElement);
+        var n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i === f.length - 1 ? 0 : i + 1);
+        f[n].focus();
+      }
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    }
+    document.addEventListener('keydown', key, true);
+    m.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-c]'); if (!b) return;
+      var c = b.getAttribute('data-c');
+      if (c === 'ok') done(true);
+      else if (c === 'cancel') done(false);
+      else if (c === 'in') zoomTo(z + 0.25);
+      else if (c === 'out') zoomTo(z - 0.25);
+      else if (c === 'rot') { rot = (rot + 90) % 360; var t = x; x = -y; y = t; draw(); }
+    });
+    m.querySelector('[data-c="ok"]').focus();
   });
 }
 
