@@ -857,12 +857,19 @@ function deleteNewcomer(token, id) {
 
 /* ---------- 환우 ---------- */
 
+var VISIT_TBD = '미정';
+
 function savePatient(token, id, data) {
   var roles = auth_(token);
   need_(roles, 'patient');
   var o = {};
   PAT_EDITABLE.forEach(function (k) { if (data && Object.prototype.hasOwnProperty.call(data, k)) o[k] = safe_(data[k], k === '상황메모' ? 1000 : 200); });
   if (o['이름'] !== undefined && !o['이름'].trim()) throw new Error('이름을 적어 주세요.');
+  if (o['다음진료일'] !== undefined) {
+    // 다음 진료일은 날짜(2027-01-05) · '미정'(날짜를 기다리는 중) · 빈칸(지움) 중 하나예요.
+    o['다음진료일'] = o['다음진료일'].trim();
+    if (o['다음진료일'] && o['다음진료일'] !== VISIT_TBD && !/^\d{4}-\d{2}-\d{2}$/.test(o['다음진료일'])) throw new Error('다음 진료일은 날짜를 고르거나 "미정"으로 해 주세요.');
+  }
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -884,7 +891,7 @@ function savePatient(token, id, data) {
       writeRow_(sh, row, o);
       var msg = [];
       if (o['상황'] && o['상황'] !== before['상황']) msg.push('상황 ' + o['상황']);
-      if (o['다음진료일'] && o['다음진료일'] !== before['다음진료일']) msg.push('다음 진료일 ' + o['다음진료일']);
+      if (o['다음진료일'] !== undefined && o['다음진료일'] !== before['다음진료일']) msg.push(o['다음진료일'] ? '다음 진료일 ' + o['다음진료일'] : '다음 진료일 지움');
       if (o['최근통화'] && o['최근통화'] !== before['최근통화']) msg.push('통화 ' + o['최근통화']);
       log_('환우', o['이름'] || before['이름'], msg.join(', ') || '정보 수정', by_(roles, 'patient'));
     }
