@@ -17,14 +17,14 @@ var SHEET_PREG = '임신';
 
 var NEW_COLS = ['ID', '연번', '가족ID', '관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자',
   '사진파일ID', '사진썸네일', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급',
-  '수료식', '완료일', '수정일시', '수정코드', '전도회연결'];
+  '수료식', '완료일', '수정일시', '수정코드', '전도회연결', '결혼', '비고'];
 var PAT_COLS = ['ID', '이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일',
   '사진파일ID', '사진썸네일', '직분', '최근통화', '수정일시', '수정코드', '상황메모기록', '완료일', '완료사유', '완료내용'];
 var LOG_COLS = ['시간', '구분', '이름', '내용', '코드'];
 
 // 사람이 고칠 수 있는 칸 (나머지는 서버가 관리)
 var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강',
-  '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결'];
+  '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결', '결혼', '비고'];
 var PAT_EDITABLE = ['이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일', '직분', '최근통화'];
 var PREG_COLS = ['ID', '이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분', '수정일시', '수정코드', '메모기록', '완료일'];
 var PREG_EDITABLE = ['이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분'];
@@ -112,7 +112,7 @@ function ensureSheet_(ss, name, cols) {
 /* ---------- 새가족 일괄 입력 (스프레드시트 메뉴) ---------- */
 
 var BULK_COLS = ['가족번호', '신앙세대주', '관계', '이름', '성별', '연생', '등록일', '인도자', '전도회', '목장', '신급',
-  '1강', '2강', '3강', '4강', '등록심방', '수료식', '결과'];
+  '1강', '2강', '3강', '4강', '등록심방', '수료식', '결혼', '비고', '결과'];
 var BULK_NOTES = {
   '가족번호': '같은 가족은 같은 숫자(1, 2, 3…)를 적어요. 혼자 등록하는 사람은 비워 두세요.',
   '신앙세대주': '가족 중 신앙세대주 한 명에게 O 를 적어요. 비워 두면 그 가족의 첫 줄이 신앙세대주가 돼요.',
@@ -121,7 +121,9 @@ var BULK_NOTES = {
   '성별': '남 또는 여',
   '연생': '1978 처럼 네 자리',
   '등록일': '2026-10-13 처럼 적어요. 비워 두면 오늘 날짜가 들어가요.',
-  '전도회': '비워 두면 나이로 자동 편성돼요(1·2여, 2·3여, 12·13여 나이대는 앱에서 골라요). 4여전도회 또는 숫자 4만 적어도 돼요.',
+  '전도회': '비워 두면 나이로 자동 편성돼요(1·2여, 2·3여, 12·13여 나이대는 앱에서 골라요). 4여전도회 또는 숫자 4만 적어도 돼요. 청년1부, 청년2부도 돼요.',
+  '결혼': '기혼 또는 미혼',
+  '비고': '참고할 내용을 자유롭게 적어요.',
   '목장': '연결된 목장 이름. 비워 두면 미연결이에요.',
   '신급': '학습, 세례, 입교, 없음 중 하나',
   '1강': '들었으면 날짜나 O 를 적어요. O 는 등록일로 기록돼요. (2강·3강·4강·등록심방·수료식도 같아요)',
@@ -252,8 +254,8 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
       if (!gender) { errors[r] = '전도회를 숫자만 적었다면 성별도 적어 주세요.'; return; }
       mission = mission + gender + '전도회';
     }
-    var mm = /^(\d{1,2})(남|여)전도회$/.exec(mission);
-    if (mission && (!mm || (mm[2] === '남' && +mm[1] > 8) || (mm[2] === '여' && +mm[1] > 13) || +mm[1] < 1)) { errors[r] = '전도회는 1~8남전도회, 1~13여전도회 중에서 적어 주세요.'; return; }
+    if (/^청년[12]부?$/.test(mission)) mission = mission.replace(/부?$/, '부');
+    if (mission && !validMission_(mission)) { errors[r] = '전도회는 1~8남전도회, 1~13여전도회, 청년1부, 청년2부 중에서 적어 주세요.'; return; }
     if (!mission) mission = autoMission_(gender, p['연생']);
     p['전도회'] = mission;
     var farm = str(it, '목장');
@@ -264,6 +266,11 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
     p['신급'] = grade;
     p['관계'] = str(it, '관계').slice(0, 20);
     p['인도자'] = str(it, '인도자').slice(0, 40);
+    var mar = str(it, '결혼').replace(/\s/g, '');
+    if (/^(기혼|결혼|O|Y|예)$/i.test(mar)) mar = '기혼'; else if (/^(미혼|X|N|아니오)$/i.test(mar)) mar = '미혼';
+    if (mar && ['기혼', '미혼'].indexOf(mar) < 0) { errors[r] = '결혼은 기혼 또는 미혼으로 적어 주세요.'; return; }
+    p['결혼'] = mar;
+    p['비고'] = str(it, '비고').slice(0, 1000);
     p._head = /^[oO○◯vV✓✔]$|^예$|^Y$/i.test(str(it, '신앙세대주'));
     var key2 = p['이름'] + '|' + p['연생'];
     if (existing.indexOf(key2) >= 0) { errors[r] = '이미 새가족 명단에 같은 이름·연생이 있어요.'; return; }
@@ -305,7 +312,7 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
       var ids = ms.map(function () { return newId_('N'); });
       ms.forEach(function (p, i) {
         var o = {};
-        Object.keys(p).forEach(function (key) { if (key.charAt(0) !== '_') o[key] = safe_(p[key], 200); });
+        Object.keys(p).forEach(function (key) { if (key.charAt(0) !== '_') o[key] = safe_(p[key], key === '비고' ? 1000 : 200); });
         o['ID'] = ids[i];
         o['연번'] = String(++maxNo);
         o['가족ID'] = ids[hi];
@@ -545,7 +552,7 @@ function auth_(token) {
 }
 
 // 새 버전에서 늘어난 칸(수료식, 완료일 등)을 시트에 자동으로 더해요
-var SCHEMA = '10';
+var SCHEMA = '11';
 function migrate_() {
   var props = PropertiesService.getScriptProperties();
   if (props.getProperty('schema') === SCHEMA) return;
@@ -705,7 +712,9 @@ function stripPat_(o) {
 
 function pickNew_(p) {
   var o = {};
-  NEW_EDITABLE.forEach(function (k) { if (p && Object.prototype.hasOwnProperty.call(p, k)) o[k] = safe_(p[k], k === '이름' ? 40 : 200); });
+  NEW_EDITABLE.forEach(function (k) { if (p && Object.prototype.hasOwnProperty.call(p, k)) o[k] = safe_(p[k], k === '이름' ? 40 : (k === '비고' ? 1000 : 200)); });
+  if (o['결혼'] !== undefined && ['기혼', '미혼'].indexOf(o['결혼']) < 0) o['결혼'] = '';
+  if (o['전도회'] !== undefined && o['전도회'] && !validMission_(o['전도회'])) throw new Error('전도회를 다시 골라 주세요.');
   return o;
 }
 
@@ -1128,6 +1137,12 @@ var MISSION_AGES = {
   '남': [[25, 40, [1]], [41, 45, [2]], [46, 54, [3]], [55, 62, [4]], [63, 67, [5]], [68, 72, [6]], [73, 81, [7]], [82, 999, [8]]]
 };
 var MISSION_MAX = { '남': 8, '여': 13 };
+var YOUTH = ['청년1부', '청년2부'];   // 전도회 대신 고를 수 있는 청년부
+function validMission_(m) {
+  if (YOUTH.indexOf(m) >= 0) return true;
+  var mm = /^(\d{1,2})(남|여)전도회$/.exec(m);
+  return !!mm && +mm[1] >= 1 && +mm[1] <= MISSION_MAX[mm[2]];
+}
 function missionRule(gender, birth, year) {
   birth = String(birth || '').trim();
   if (!/^\d{4}$/.test(birth) || !MISSION_AGES[gender]) return { missing: true, list: [] };

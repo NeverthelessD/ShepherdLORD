@@ -197,6 +197,13 @@ nav.bottom button.on{color:var(--green);font-weight:500}
 }
 
 
+/* 교육 날짜(일요일) 고르기 · 비고 */
+.sun-pick{position:relative;display:inline-flex;align-items:center;gap:4px;align-self:flex-start;min-height:30px;padding:0 8px 0 6px;border-radius:8px;background:var(--surface);border:1px solid var(--line);color:var(--green-text);font-size:12px;font-weight:500}
+.sun-pick select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;padding:0 14px 0 0;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 5px center,right 1px center;background-size:4px 4px;background-repeat:no-repeat}
+.sun-pick select:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}
+.sun-pick svg{width:14px;height:14px;flex-shrink:0}
+textarea.inp.note{height:auto;min-height:88px;padding:10px 12px;line-height:1.6;resize:vertical;font:inherit;font-size:15px}
+.note-view{margin:0;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:keep-all}
 /* 사진 맞추기 (올리기 전 크기 · 위치 · 돌리기) */
 .modal.crop .box{max-width:400px;gap:16px;align-items:center}
 .crop h2{margin:0;font-size:18px;align-self:flex-start}
@@ -264,7 +271,7 @@ var S = {
   photo: {}, busy: 0, err: {}, memo: null
 };
 var EDU = ['1강', '2강', '3강', '4강'];
-var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결'];
+var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결', '결혼', '비고'];
 var PAT_EDITABLE = ['이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일', '직분', '최근통화'];
 var GRADES = ['학습', '세례', '입교', '없음'];
 var PREG_EDITABLE = ['이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분'];
@@ -291,6 +298,19 @@ function esc(s) {
   });
 }
 function today() { return (S.data && S.data.today) || new Date().toISOString().slice(0, 10); }
+// 그 주의 일요일(오늘이 일요일이면 오늘). 날짜 계산은 UTC 로 해서 시간대 영향 없이.
+function ymdUTC(d) { var p = String(d).split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+function ymdStr(t) { return t.toISOString().slice(0, 10); }
+function weekSunday(d) { var t = ymdUTC(d || today()); t.setUTCDate(t.getUTCDate() - t.getUTCDay()); return ymdStr(t); }
+function sundayLabel(d) { var p = String(d).split('-'); if (p.length !== 3) return d; var t = ymdUTC(d); var w = ['일', '월', '화', '수', '목', '금', '토'][t.getUTCDay()]; return (p[0] !== today().slice(0, 4) ? p[0].slice(2) + '. ' : '') + Number(p[1]) + '. ' + Number(p[2]) + ' (' + w + ')'; }
+// 고를 수 있는 일요일: 이번 주부터 1년 전까지 + 다음 주, 지금 값이 목록 밖이면 그것도
+function sundayOptions(cur) {
+  var t = ymdUTC(weekSunday()), out = [];
+  t.setUTCDate(t.getUTCDate() + 7);
+  for (var i = 0; i < 54; i++) { out.push(ymdStr(t)); t.setUTCDate(t.getUTCDate() - 7); }
+  if (cur && out.indexOf(cur) < 0) { out.push(cur); out.sort().reverse(); }
+  return out;
+}
 function fmtDate(d) { if (!d) return ''; var p = String(d).split('-'); return p.length === 3 ? p[0] + '. ' + Number(p[1]) + '. ' + Number(p[2]) : d; }
 function shortDate(d) { if (!d) return ''; var p = String(d).split('-'); return p.length === 3 ? p[1] + '.' + p[2] : d; }
 function birthLabel(y) { y = String(y || '').trim(); if (!/^\d{4}$/.test(y)) return y; var age = new Date().getFullYear() - Number(y) + 1; return y.slice(2) + '년생' + (age >= 0 && age < 130 ? ' (' + age + '세)' : ''); }
@@ -339,8 +359,9 @@ function pregActive() { return pregs().filter(function (p) { return !p['완료�
 function findNew(id) { return newcomers().filter(function (p) { return p.ID === id; })[0]; }
 function findPat(id) { return patients().filter(function (p) { return p.ID === id; })[0]; }
 function eduCount(p) { return EDU.filter(function (k) { return p[k]; }).length; }
+var YOUTH = ['청년1부', '청년2부'];   // 전도회 대신 고를 수 있는 청년부
 function missions(gender) {
-  var n = MISSION_MAX[gender] || 0, out = [];
+  var n = MISSION_MAX[gender] || 0, out = YOUTH.slice();
   for (var i = 1; i <= n; i++) out.push(i + gender + '전도회');
   return out;
 }
@@ -376,29 +397,32 @@ function missionRule(gender, birth, year) {
   return { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) };
 }
 function misRule(p) { return missionRule(p['성별'], p['연생'], new Date().getFullYear()); }
-function misNeedsChoice(p) { return !p['전도회'] && misRule(p).list.length > 1; }
+// 고를 수 있는 곳: 나이로 정해진 전도회, 25세 미만은 청년1부 · 청년2부
+function misChoices(p) { var r = misRule(p); return r.list.length ? r.list : (r.age !== undefined && r.age < 25 ? YOUTH : []); }
+function misIsYouth(p) { return !misRule(p).list.length && misChoices(p).length > 0; }
+function misNeedsChoice(p) { return !p['전도회'] && misChoices(p).length > 1; }
 function misUnlinked(p) { return (!!p['전도회'] || misRule(p).list.length > 0) && p['전도회연결'] !== 'Y'; }
 function misChip(p) {
-  if (misNeedsChoice(p)) return '<span class="chip amber" style="font-size:11px;padding:2px 8px">전도회 고르기</span>';
+  if (misNeedsChoice(p)) return '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (misIsYouth(p) ? '청년부 고르기' : '전도회 고르기') + '</span>';
   if (!p['전도회']) return '';
-  return p['전도회연결'] === 'Y' ? '<span class="chip green" style="font-size:11px;padding:2px 8px">' + esc(p['전도회']) + ' 연결</span>' : '<span class="chip amber" style="font-size:11px;padding:2px 8px">전도회 미연결</span>';
+  return p['전도회연결'] === 'Y' ? '<span class="chip green" style="font-size:11px;padding:2px 8px">' + esc(p['전도회']) + ' 연결</span>' : '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (YOUTH.indexOf(p['전도회']) >= 0 ? '청년부' : '전도회') + ' 미연결</span>';
 }
 function misRecalc(d) {
   if (d.__misManual) return;
-  var r = misRule(d);
-  d['전도회'] = r.list.length === 1 ? r.list[0] : (r.list.indexOf(d['전도회']) >= 0 ? d['전도회'] : '');
+  var ch = misChoices(d);
+  d['전도회'] = ch.length === 1 ? ch[0] : (ch.indexOf(d['전도회']) >= 0 ? d['전도회'] : '');
 }
 function missionBlock(d) {
-  var r = misRule(d), v = d['전도회'] || '';
-  if (d.__misManual === undefined) d.__misManual = !!v && r.list.indexOf(v) < 0;
+  var r = misRule(d), v = d['전도회'] || '', ch = misChoices(d);
+  if (d.__misManual === undefined) d.__misManual = !!v && ch.indexOf(v) < 0;
   var who = esc([d['이름'], d['성별'], birthLabel(d['연생'])].filter(String).join(' · '));
-  var h = '<div class="mis" id="misBlock"><span class="field" style="gap:0">전도회</span>';
+  var h = '<div class="mis" id="misBlock"><span class="field" style="gap:0">전도회 · 청년부</span>';
   if (d.__misManual) {
-    h += selectField('직접 고른 전도회', '전도회', d['성별'] ? missions(d['성별']) : [], v, '선택') +
-      (r.list.length ? '<button type="button" class="linkbtn mis-link" data-act="misAuto">자동 편성으로 되돌리기</button>' : '');
+    h += selectField('직접 고른 전도회 · 청년부', '전도회', missions(d['성별']), v, '선택') +
+      (ch.length ? '<button type="button" class="linkbtn mis-link" data-act="misAuto">자동 편성으로 되돌리기</button>' : '');
   } else if (r.missing) {
     h += '<div class="mis-box"><span class="mis-s">성별과 연생을 넣으면 나이에 맞춰 저절로 정해져요.</span></div>';
-  } else if (!r.list.length) {
+  } else if (!ch.length) {
     h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v" style="font-size:17px;color:var(--sub)">해당 없음</span><span class="mis-s">25세부터 전도회에 편성돼요</span></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">직접 고르기</button>';
   } else if (r.list.length === 1) {
@@ -406,11 +430,11 @@ function missionBlock(d) {
       '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
   } else {
     h += '<div class="mis-box pick"><span class="mis-k"><span style="color:var(--amber-text);font-weight:600">' + (v ? '고른 전도회' : '골라 주세요') + '</span><span>' + who + '</span></span>' +
-      '<span class="mis-s">' + r.list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + (d['성별'] === '남' ? '남' : '여') + '전도회 나이대예요. 어느 쪽으로 할지 정해 주세요.</span>' +
-      '<div class="mis-two" role="group" aria-label="전도회 고르기">' + r.list.map(function (x) { return '<button type="button" class="' + (x === v ? 'on' : '') + '" aria-pressed="' + (x === v) + '" data-act="misChoose" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
+      '<span class="mis-s">' + (r.list.length ? r.list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + (d['성별'] === '남' ? '남' : '여') + '전도회 나이대예요. 어느 쪽으로 할지 정해 주세요.' : '25세 전에는 청년부예요. 둘 중에서 골라 주세요.') + '</span>' +
+      '<div class="mis-two" role="group" aria-label="전도회 고르기">' + ch.map(function (x) { return '<button type="button" class="' + (x === v ? 'on' : '') + '" aria-pressed="' + (x === v) + '" data-act="misChoose" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
   }
-  if (v) h += '<label class="check-row">전도회 연결<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:' + (d['전도회연결'] === 'Y' ? 'var(--green-text)' : 'var(--sub)') + '">' + (d['전도회연결'] === 'Y' ? '연결함' : '아직') + '<input type="checkbox" data-ch="misLink"' + (d['전도회연결'] === 'Y' ? ' checked' : '') + '></span></label>';
+  if (v) h += '<label class="check-row">' + (YOUTH.indexOf(v) >= 0 ? '청년부 연결' : '전도회 연결') + '<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:' + (d['전도회연결'] === 'Y' ? 'var(--green-text)' : 'var(--sub)') + '">' + (d['전도회연결'] === 'Y' ? '연결함' : '아직') + '<input type="checkbox" data-ch="misLink"' + (d['전도회연결'] === 'Y' ? ' checked' : '') + '></span></label>';
   return h + '</div>';
 }
 function personReady(p) { return eduCount(p) === 4 && !!p['수료식'] && p['목장연결'] === 'Y'; }
@@ -737,7 +761,7 @@ function newItems() {
     var linked = p['목장연결'] === 'Y' && p['목장'];
     var thumb = p['사진썸네일'] ? '<img alt="" src="' + esc(p['사진썸네일']) + '">' : I.sil(40, 46);
     var meta = [p['성별'], birthLabel(p['연생'])].filter(String).join(' · ');
-    var sub = [p['전도회'] || (misNeedsChoice(p) ? misRule(p).list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + p['성별'] + '전도회 중 선택 필요' : ''), p['인도자'] ? '인도자 ' + p['인도자'] : ''].filter(String).join(' · ');
+    var sub = [p['전도회'] || (misNeedsChoice(p) ? (misIsYouth(p) ? '청년1부·청년2부 중 선택 필요' : misRule(p).list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + p['성별'] + '전도회 중 선택 필요') : ''), p['인도자'] ? '인도자 ' + p['인도자'] : ''].filter(String).join(' · ');
     var html = '<div class="item' + (open ? ' open' : '') + '">' +
       '<button type="button" class="item-main" data-act="' + (isFam ? 'toggleFam' : 'openNew') + '" data-id="' + esc(isFam ? f.id : p.ID) + '"' + (isFam ? ' aria-expanded="' + open + '"' : '') + '>' +
         '<span class="thumb">' + thumb + '<span class="no">' + esc(pad2(p['연번'])) + '</span></span>' +
@@ -854,13 +878,14 @@ function newView(p) {
         '<span class="muted" style="font-size:13px">' + esc([p['성별'], birthLabel(p['연생']), p['신급'] && p['신급'] !== '없음' ? p['신급'] : ''].filter(String).join(' · ')) + '</span>' +
         '<span style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip gray">' + I.eye + '보기 전용</span>' + (p['완료일'] ? '<span class="chip plain" style="background:var(--green);color:var(--on-green)">전체 완료 ' + esc(shortDate(p['완료일'])) + '</span>' : '') + '</span></div></div>' +
       '<section class="card" style="padding:6px 18px">' +
-        infoRow('등록일', fmtDate(p['등록일'])) + infoRow('인도자', p['인도자']) +
+        infoRow('등록일', fmtDate(p['등록일'])) + infoRow('인도자', p['인도자']) + infoRow('결혼', p['결혼']) +
         infoRow('등록심방', p['등록심방'] ? shortDate(p['등록심방']) + ' 완료' : '', !!p['등록심방']) +
         infoRow('신급', p['신급']) + infoRow('전도회', p['전도회'] ? p['전도회'] + (p['전도회연결'] === 'Y' ? ' · 연결됨' : ' · 미연결') : (misNeedsChoice(p) ? '고르기 필요' : ''), p['전도회연결'] === 'Y') +
         infoRow('목장', p['목장연결'] === 'Y' ? p['목장'] : '미연결', p['목장연결'] === 'Y') +
       '</section>' +
       '<section class="card sec"><div class="row-between"><h2>새가족교육</h2><span style="font-size:13px;font-weight:500;color:var(--green)">' + eduCount(p) + ' / 4강</span></div><div class="grid4">' + edu + '</div>' +
         '<div class="check-row" style="min-height:32px">수료식<span style="font-size:14px;font-weight:500;color:' + (p['수료식'] ? 'var(--green-text)' : 'var(--sub)') + '">' + (p['수료식'] ? esc(shortDate(p['수료식'])) + ' 참석' : '아직') + '</span></div></section>' +
+      (p['비고'] ? '<section class="card sec"><h2>비고</h2><p class="note-view">' + esc(p['비고']) + '</p></section>' : '') +
       (f && f.all.length > 1 ? '<section class="card" style="padding:12px 18px"><h2 style="margin:4px 0;font-size:15px">가족</h2>' + familyListHtml(p, true) + '</section>' : '') +
       '<button type="button" class="lockbar" data-act="nav" data-to="login">' + I.lock + '<span style="flex:1">입력과 수정은 코드를 입력하면 돼요</span><span style="font-weight:500;color:var(--green)">코드 입력</span></button>' +
       footer() +
@@ -900,7 +925,9 @@ function newEdit(p) {
   var d = S.draft, f = familyOf(p), farms = (S.data && S.data.farms) || [];
   var edu = EDU.map(function (k) {
     var done = !!d[k];
-    return '<label class="edu-box' + (done ? ' done' : '') + '"><input type="checkbox" data-ch="edu" data-k="' + k + '"' + (done ? ' checked' : '') + '><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:700">' + k + '</span><span class="small" style="color:var(--sub)">' + (done ? shortDate(d[k]) + ' 수강' : '미수강') + '</span></span></label>';
+    return '<label class="edu-box' + (done ? ' done' : '') + '"><input type="checkbox" data-ch="edu" data-k="' + k + '"' + (done ? ' checked' : '') + '><span style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1"><span style="font-size:15px;font-weight:700">' + k + '</span>' +
+      (done ? '<span class="sun-pick">' + I.cal + '<select data-ch="eduDate" data-k="' + k + '" aria-label="' + k + ' 수강한 일요일 바꾸기">' + sundayOptions(d[k]).map(function (x) { return '<option value="' + x + '"' + (x === d[k] ? ' selected' : '') + '>' + sundayLabel(x) + '</option>'; }).join('') + '</select></span>'
+        : '<span class="small" style="color:var(--sub)">미수강</span>') + '</span></label>';
   }).join('');
   var isHead = p['신앙세대주'] === 'Y';
   return '<div class="top"><button type="button" class="ibtn" data-act="back" data-to="newList" aria-label="목록으로">' + I.back + '</button><span class="title">새가족 정보</span><button type="button" class="btn" data-act="saveNew">저장</button></div>' +
@@ -916,7 +943,7 @@ function newEdit(p) {
 
       '<section class="card sec"><h2>기본 정보</h2>' +
         inputField('이름', '이름', d['이름'], 'type="text" maxlength="40" autocomplete="off"') +
-        '<div class="field">성별' + seg('성별', ['남', '여'], d['성별'], 2, 'gender') + '</div>' +
+        '<div class="grid2"><div class="field">성별' + seg('성별', ['남', '여'], d['성별'], 2, 'gender') + '</div><div class="field">결혼' + seg('결혼', ['기혼', '미혼'], d['결혼'], 2) + '</div></div>' +
         '<div class="grid2">' + inputField('연생 (예: 1978)', '연생', d['연생'], 'type="text" inputmode="numeric" maxlength="4"') + inputField('등록일', '등록일', d['등록일'], 'type="date"') + '</div>' +
         inputField('인도자', '인도자', d['인도자'], 'type="text" maxlength="40"') +
         '<div class="grid2">' + selectField('관계', '관계', RELATIONS, d['관계'], '선택') +
@@ -939,6 +966,7 @@ function newEdit(p) {
       '</section>' +
 
       '<section class="card sec"><h2>신급</h2>' + seg('신급', GRADES, d['신급'], 4) + '</section>' +
+      '<section class="card sec"><h2><label for="noteNew">비고</label></h2><textarea id="noteNew" class="inp note" rows="3" maxlength="1000" placeholder="참고할 내용을 자유롭게 적어요" data-f="비고">' + esc(d['비고'] || '') + '</textarea></section>' +
       completeBlock(p) +
 
       '<div class="err" role="alert">' + esc(S.err.form || '') + '</div>' +
@@ -972,12 +1000,13 @@ function completeBlock(p) {
 }
 
 /* 엑셀로 한 번에 등록 */
-var BULK_COLS = ['가족번호', '신앙세대주', '관계', '이름', '성별', '연생', '등록일', '인도자', '전도회', '목장', '신급', '1강', '2강', '3강', '4강', '등록심방', '수료식'];
+var BULK_COLS = ['가족번호', '신앙세대주', '관계', '이름', '성별', '연생', '등록일', '인도자', '전도회', '목장', '신급', '1강', '2강', '3강', '4강', '등록심방', '수료식', '결혼', '비고'];
 var COL_ALIASES = {
   '이름': ['이름', '성명', '성함', '이름(필수)'], '성별': ['성별'], '연생': ['연생', '생년', '출생연도', '출생년도', '생년월일', '년생'],
   '등록일': ['등록일', '등록일자', '등록날짜'], '인도자': ['인도자', '전도자'], '전도회': ['전도회'], '목장': ['목장', '목장명', '소속목장'],
   '신급': ['신급'], '가족번호': ['가족번호', '가정번호', '가족', '가정'], '신앙세대주': ['신앙세대주', '세대주'], '관계': ['관계', '가족관계'],
-  '등록심방': ['등록심방', '심방'], '수료식': ['수료식', '수료']
+  '등록심방': ['등록심방', '심방'], '수료식': ['수료식', '수료'],
+  '결혼': ['결혼', '결혼여부', '혼인', '혼인여부', '기혼미혼', '기혼/미혼'], '비고': ['비고', '메모', '참고', '특이사항']
 };
 function canonCol(h) {
   var x = String(h || '').replace(/[\s*]/g, '');
@@ -1077,7 +1106,7 @@ R.newUpload = function () {
       '</section>' +
       '<section class="card sec" style="gap:10px"><h2>파일 만드는 법</h2>' +
         '<p class="muted" style="margin:0;font-size:13px;line-height:1.7">관리자에게 받은 "새가족_일괄입력_양식.xlsx"을 쓰면 가장 편해요. 다른 엑셀 파일도 첫 줄 제목이 아래와 같으면 알아서 맞춰요.</p>' +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap">' + ['이름 (또는 성명) · 꼭 필요', '성별', '연생 (또는 생년월일)', '등록일', '인도자', '전도회', '목장', '신급', '가족번호', '신앙세대주', '관계', '1강~4강', '등록심방', '수료식'].map(function (c) { return '<span class="chip gray">' + c + '</span>'; }).join('') + '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' + ['이름 (또는 성명) · 꼭 필요', '성별', '연생 (또는 생년월일)', '등록일', '인도자', '전도회', '목장', '신급', '가족번호', '신앙세대주', '관계', '1강~4강', '등록심방', '수료식', '결혼 (기혼/미혼)', '비고'].map(function (c) { return '<span class="chip gray">' + c + '</span>'; }).join('') + '</div>' +
         '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.8;color:var(--text)"><li>같은 가족은 가족번호에 같은 숫자, 신앙세대주 한 명에게 O</li><li>교육·심방·수료식은 마쳤으면 O 또는 날짜</li><li>전도회는 4여전도회 또는 숫자 4만</li><li>이미 명단에 있는 사람(이름·연생 같음)은 건너뛰어요</li></ul>' +
       '</section>';
   }
@@ -1086,7 +1115,7 @@ R.newUpload = function () {
 };
 
 /* 새가족 등록 */
-function blankMember(head) { return { '이름': '', '관계': head ? '본인' : '', '성별': '', '연생': '', '신앙세대주': head ? 'Y' : 'N', photo: null }; }
+function blankMember(head) { return { '이름': '', '관계': head ? '본인' : '', '성별': '', '연생': '', '결혼': '', '비고': '', '신앙세대주': head ? 'Y' : 'N', photo: null }; }
 
 R.newRegister = function () {
   if (!canEditNew()) return R.needCode('새가족', '새가족 수정 코드를 입력해야 등록할 수 있어요.');
@@ -1110,7 +1139,9 @@ R.newRegister = function () {
             '<select class="inp" style="height:40px;font-size:14px" aria-label="관계" data-ch="set" data-f="members.' + i + '.관계"><option value="">관계</option>' + RELATIONS.map(function (r) { return '<option' + (r === m['관계'] ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
             '<input class="inp" style="height:40px;font-size:14px" type="text" inputmode="numeric" maxlength="4" placeholder="연생 (1982)" aria-label="연생" data-f="members.' + i + '.연생" value="' + esc(m['연생']) + '">' +
           '</div></div></div>' +
-      '<div class="row-between" style="align-items:center">' + '<div style="flex:1;max-width:200px">' + seg('members.' + i + '.성별', ['남', '여'], m['성별'], 2) + '</div>' +
+      '<div class="grid2" style="gap:8px"><div role="group" aria-label="성별">' + seg('members.' + i + '.성별', ['남', '여'], m['성별'], 2) + '</div><div role="group" aria-label="결혼">' + seg('members.' + i + '.결혼', ['기혼', '미혼'], m['결혼'], 2) + '</div></div>' +
+      '<input class="inp" type="text" maxlength="1000" placeholder="비고 (참고할 내용)" aria-label="' + (i + 1) + '번째 비고" data-f="members.' + i + '.비고" value="' + esc(m['비고'] || '') + '">' +
+      '<div class="row-between" style="align-items:center">' +
         (family && !famId ? '<label class="chip ' + (m['신앙세대주'] === 'Y' ? 'green' : 'gray') + '" style="min-height:40px;padding:0 12px;font-size:13px;font-weight:500;cursor:pointer"><input type="radio" name="head" data-ch="regHead" data-i="' + i + '"' + (m['신앙세대주'] === 'Y' ? ' checked' : '') + ' style="width:18px;height:18px">신앙세대주</label>' : '') +
       '</div>' +
     '</section>';
@@ -1125,7 +1156,7 @@ R.newRegister = function () {
       cards +
       (family ? '<button type="button" class="addbtn" data-act="addMember">' + I.plus + '가족 구성원 추가</button>' : '') +
       '<div class="err" role="alert">' + esc(S.err.form || '') + '</div>' +
-      '<p class="notice">' + (family && !famId ? '목록에는 신앙세대주만 보이고, 누르면 가족이 아래로 펼쳐져요. ' : '') + '교육, 전도회, 목장, 신급은 저장한 뒤 한 사람씩 입력해요.</p>' +
+      '<p class="notice">' + (family && !famId ? '목록에는 신앙세대주만 보이고, 누르면 가족이 아래로 펼쳐져요. ' : '') + '교육, 전도회 · 청년부, 목장, 신급은 저장한 뒤 한 사람씩 입력해요.</p>' +
       '<button type="button" class="btn wide" data-act="saveReg">저장</button>' +
     '</div>';
 };
@@ -1661,7 +1692,8 @@ var C = {
     store('yb_pray_off', JSON.stringify(off)); rerender();
   },
   misLink: function (el) { S.draft['전도회연결'] = el.checked ? 'Y' : 'N'; S.dirty = true; rerender(); },
-  edu: function (el) { var k = el.getAttribute('data-k'); S.draft[k] = el.checked ? (S.draft[k] || today()) : ''; S.dirty = true; rerender(); },
+  edu: function (el) { var k = el.getAttribute('data-k'); S.draft[k] = el.checked ? (S.draft[k] || weekSunday()) : ''; S.dirty = true; rerender(); },
+  eduDate: function (el) { S.draft[el.getAttribute('data-k')] = el.value; S.dirty = true; rerender(); },
   uploadFile: function (el) {
     var f = el.files[0];
     if (!f) return;
@@ -2058,7 +2090,7 @@ var A = {
     if (bad) { S.err.form = '이름을 모두 적어 주세요.'; rerender(); return; }
     if (d.members.some(function (m) { return m['연생'] && !/^\d{4}$/.test(m['연생']); })) { S.err.form = '연생은 1982처럼 네 자리로 적어 주세요.'; rerender(); return; }
     S.err = {};
-    var members = d.members.map(function (m) { return { '이름': m['이름'].trim(), '관계': m['관계'], '성별': m['성별'], '연생': m['연생'], '신앙세대주': famId ? 'N' : m['신앙세대주'] }; });
+    var members = d.members.map(function (m) { return { '이름': m['이름'].trim(), '관계': m['관계'], '성별': m['성별'], '연생': m['연생'], '결혼': m['결혼'] || '', '비고': String(m['비고'] || '').trim(), '신앙세대주': famId ? 'N' : m['신앙세대주'] }; });
     call('registerNewcomers', [S.token, { familyId: famId, common: d.common, members: members }]).then(function (res) {
       var ups = d.members.map(function (m, i) { return m.photo ? function () { return call('uploadPhoto', [S.token, 'new', res.ids[i], m.photo.full, m.photo.thumb]); } : null; }).filter(Boolean);
       return ups.reduce(function (pr, f) { return pr.then(f); }, Promise.resolve()).then(function () { return res; });
