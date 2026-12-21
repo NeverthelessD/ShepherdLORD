@@ -359,7 +359,6 @@ function pregActive() { return pregs().filter(function (p) { return !p['완료�
 function findNew(id) { return newcomers().filter(function (p) { return p.ID === id; })[0]; }
 function findPat(id) { return patients().filter(function (p) { return p.ID === id; })[0]; }
 function eduCount(p) { return EDU.filter(function (k) { return p[k]; }).length; }
-var YOUTH = ['청년1부', '청년2부'];   // 전도회 대신 고를 수 있는 청년부
 function missions(gender) {
   var n = MISSION_MAX[gender] || 0, out = YOUTH.slice();
   for (var i = 1; i <= n; i++) out.push(i + gender + '전도회');
@@ -388,22 +387,33 @@ var MISSION_AGES = {
   '남': [[25, 40, [1]], [41, 45, [2]], [46, 54, [3]], [55, 62, [4]], [63, 67, [5]], [68, 72, [6]], [73, 81, [7]], [82, 999, [8]]]
 };
 var MISSION_MAX = { '남': 8, '여': 13 };
-function missionRule(gender, birth, year) {
+var YOUTH = ['청년1부', '청년2부'];   // 전도회 대신 고를 수 있는 청년부
+var YOUTH_AGES = [[20, 27, '청년1부'], [28, 38, '청년2부']];
+// 나이로 갈 곳 정하기. 청년부와 전도회 나이가 겹치면(25~38세) 결혼으로: 미혼 → 청년부, 기혼 → 전도회, 비어 있으면 고르기.
+function missionRule(gender, birth, year, married) {
   birth = String(birth || '').trim();
   if (!/^\d{4}$/.test(birth) || !MISSION_AGES[gender]) return { missing: true, list: [] };
   var age = Number(year) - Number(birth) + 1;
   var hit = MISSION_AGES[gender].filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
-  if (!hit) return { age: age, list: [] };
-  return { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) };
+  var yh = YOUTH_AGES.filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
+  var mis = hit ? { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) } : null;
+  var yo = yh ? { age: age, from: yh[0], to: yh[1], list: [yh[2]], youth: true } : null;
+  if (mis && yo) {
+    if (married === '기혼') { mis.byMarried = true; return mis; }
+    if (married === '미혼') { yo.byMarried = true; return yo; }
+    return { age: age, list: yo.list.concat(mis.list), overlap: true };
+  }
+  return yo || mis || { age: age, list: [] };
 }
-function misRule(p) { return missionRule(p['성별'], p['연생'], new Date().getFullYear()); }
+function misRule(p) { return missionRule(p['성별'], p['연생'], new Date().getFullYear(), p['결혼']); }
 // 고를 수 있는 곳: 나이로 정해진 전도회, 25세 미만은 청년1부 · 청년2부
-function misChoices(p) { var r = misRule(p); return r.list.length ? r.list : (r.age !== undefined && r.age < 25 ? YOUTH : []); }
-function misIsYouth(p) { return !misRule(p).list.length && misChoices(p).length > 0; }
+function misChoices(p) { return misRule(p).list; }
+function misIsYouth(p) { var l = misRule(p).list; return l.length > 0 && l.every(function (x) { return YOUTH.indexOf(x) >= 0; }); }
+function misShort(x) { return x.replace(/전도회$/, ''); }
 function misNeedsChoice(p) { return !p['전도회'] && misChoices(p).length > 1; }
 function misUnlinked(p) { return (!!p['전도회'] || misRule(p).list.length > 0) && p['전도회연결'] !== 'Y'; }
 function misChip(p) {
-  if (misNeedsChoice(p)) return '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (misIsYouth(p) ? '청년부 고르기' : '전도회 고르기') + '</span>';
+  if (misNeedsChoice(p)) return '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (misRule(p).overlap ? '청년부 · 전도회 고르기' : '전도회 고르기') + '</span>';
   if (!p['전도회']) return '';
   return p['전도회연결'] === 'Y' ? '<span class="chip green" style="font-size:11px;padding:2px 8px">' + esc(p['전도회']) + ' 연결</span>' : '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (YOUTH.indexOf(p['전도회']) >= 0 ? '청년부' : '전도회') + ' 미연결</span>';
 }
@@ -426,11 +436,11 @@ function missionBlock(d) {
     h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v" style="font-size:17px;color:var(--sub)">해당 없음</span><span class="mis-s">25세부터 전도회에 편성돼요</span></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">직접 고르기</button>';
   } else if (r.list.length === 1) {
-    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v">' + esc(r.list[0]) + '</span><span class="mis-s">' + (d['성별'] === '남' ? '남자 ' : '여자 ') + r.from + (r.to >= 999 ? '세 이상' : '~' + r.to + '세') + '</span></div>' +
+    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v">' + esc(r.list[0]) + '</span><span class="mis-s">' + (r.youth ? '' : (d['성별'] === '남' ? '남자 ' : '여자 ')) + r.from + (r.to >= 999 ? '세 이상' : '~' + r.to + '세') + (r.byMarried ? ' · ' + d['결혼'] + '이라 ' + (r.youth ? '청년부' : '전도회') : '') + '</span></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
   } else {
     h += '<div class="mis-box pick"><span class="mis-k"><span style="color:var(--amber-text);font-weight:600">' + (v ? '고른 전도회' : '골라 주세요') + '</span><span>' + who + '</span></span>' +
-      '<span class="mis-s">' + (r.list.length ? r.list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + (d['성별'] === '남' ? '남' : '여') + '전도회 나이대예요. 어느 쪽으로 할지 정해 주세요.' : '25세 전에는 청년부예요. 둘 중에서 골라 주세요.') + '</span>' +
+      '<span class="mis-s">' + (r.overlap ? '청년부와 전도회가 겹치는 나이예요. 결혼 칸을 넣으면 저절로 정해져요(미혼 → 청년부, 기혼 → 전도회).' : r.list.map(misShort).join('·') + ' 나이대예요. 어느 쪽으로 할지 정해 주세요.') + '</span>' +
       '<div class="mis-two" role="group" aria-label="전도회 고르기">' + ch.map(function (x) { return '<button type="button" class="' + (x === v ? 'on' : '') + '" aria-pressed="' + (x === v) + '" data-act="misChoose" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
   }
@@ -761,7 +771,7 @@ function newItems() {
     var linked = p['목장연결'] === 'Y' && p['목장'];
     var thumb = p['사진썸네일'] ? '<img alt="" src="' + esc(p['사진썸네일']) + '">' : I.sil(40, 46);
     var meta = [p['성별'], birthLabel(p['연생'])].filter(String).join(' · ');
-    var sub = [p['전도회'] || (misNeedsChoice(p) ? (misIsYouth(p) ? '청년1부·청년2부 중 선택 필요' : misRule(p).list.map(function (x) { return x.replace(/[남여]전도회$/, ''); }).join('·') + p['성별'] + '전도회 중 선택 필요') : ''), p['인도자'] ? '인도자 ' + p['인도자'] : ''].filter(String).join(' · ');
+    var sub = [p['전도회'] || (misNeedsChoice(p) ? misRule(p).list.map(misShort).join('·') + ' 중 선택 필요' : ''), p['인도자'] ? '인도자 ' + p['인도자'] : ''].filter(String).join(' · ');
     var html = '<div class="item' + (open ? ' open' : '') + '">' +
       '<button type="button" class="item-main" data-act="' + (isFam ? 'toggleFam' : 'openNew') + '" data-id="' + esc(isFam ? f.id : p.ID) + '"' + (isFam ? ' aria-expanded="' + open + '"' : '') + '>' +
         '<span class="thumb">' + thumb + '<span class="no">' + esc(pad2(p['연번'])) + '</span></span>' +
@@ -943,7 +953,7 @@ function newEdit(p) {
 
       '<section class="card sec"><h2>기본 정보</h2>' +
         inputField('이름', '이름', d['이름'], 'type="text" maxlength="40" autocomplete="off"') +
-        '<div class="grid2"><div class="field">성별' + seg('성별', ['남', '여'], d['성별'], 2, 'gender') + '</div><div class="field">결혼' + seg('결혼', ['기혼', '미혼'], d['결혼'], 2) + '</div></div>' +
+        '<div class="grid2"><div class="field">성별' + seg('성별', ['남', '여'], d['성별'], 2, 'gender') + '</div><div class="field">결혼' + seg('결혼', ['기혼', '미혼'], d['결혼'], 2, 'married') + '</div></div>' +
         '<div class="grid2">' + inputField('연생 (예: 1978)', '연생', d['연생'], 'type="text" inputmode="numeric" maxlength="4"') + inputField('등록일', '등록일', d['등록일'], 'type="date"') + '</div>' +
         inputField('인도자', '인도자', d['인도자'], 'type="text" maxlength="40"') +
         '<div class="grid2">' + selectField('관계', '관계', RELATIONS, d['관계'], '선택') +
@@ -1682,6 +1692,11 @@ var C = {
   gender: function (el) {
     setPath('성별', el.value);
     if (S.screen === 'newDetail') { if (S.draft.__misManual && missions(el.value).indexOf(S.draft['전도회']) < 0) S.draft['전도회'] = ''; misRecalc(S.draft); }
+    rerender();
+  },
+  married: function (el) {
+    setPath('결혼', el.value);
+    if (S.screen === 'newDetail' && !S.draft.__misManual) misRecalc(S.draft);
     rerender();
   },
   doneYear: function (el) { S[el.getAttribute('data-k')] = el.value; rerender(); },

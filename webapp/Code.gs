@@ -121,7 +121,7 @@ var BULK_NOTES = {
   '성별': '남 또는 여',
   '연생': '1978 처럼 네 자리',
   '등록일': '2026-10-13 처럼 적어요. 비워 두면 오늘 날짜가 들어가요.',
-  '전도회': '비워 두면 나이로 자동 편성돼요(1·2여, 2·3여, 12·13여 나이대는 앱에서 골라요). 4여전도회 또는 숫자 4만 적어도 돼요. 청년1부, 청년2부도 돼요.',
+  '전도회': '비워 두면 나이로 자동 편성돼요(청년1부 20~27세, 청년2부 28~38세, 겹치는 나이는 결혼 칸으로: 미혼 → 청년부, 기혼 → 전도회). 4여전도회 또는 숫자 4만 적어도 돼요.',
   '결혼': '기혼 또는 미혼',
   '비고': '참고할 내용을 자유롭게 적어요.',
   '목장': '연결된 목장 이름. 비워 두면 미연결이에요.',
@@ -249,6 +249,10 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
       if (d === null) bad = k; else p[k] = d;
     });
     if (bad) { errors[r] = bad + ' 칸은 날짜(2026-10-20)나 O 로 적어 주세요.'; return; }
+    var mar = str(it, '결혼').replace(/\s/g, '');
+    if (/^(기혼|결혼|O|Y|예)$/i.test(mar)) mar = '기혼'; else if (/^(미혼|X|N|아니오)$/i.test(mar)) mar = '미혼';
+    if (mar && ['기혼', '미혼'].indexOf(mar) < 0) { errors[r] = '결혼은 기혼 또는 미혼으로 적어 주세요.'; return; }
+    p['결혼'] = mar;
     var mission = str(it, '전도회').replace(/\s/g, '');
     if (/^\d{1,2}$/.test(mission)) {
       if (!gender) { errors[r] = '전도회를 숫자만 적었다면 성별도 적어 주세요.'; return; }
@@ -256,7 +260,7 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
     }
     if (/^청년[12]부?$/.test(mission)) mission = mission.replace(/부?$/, '부');
     if (mission && !validMission_(mission)) { errors[r] = '전도회는 1~8남전도회, 1~13여전도회, 청년1부, 청년2부 중에서 적어 주세요.'; return; }
-    if (!mission) mission = autoMission_(gender, p['연생']);
+    if (!mission) mission = autoMission_(gender, p['연생'], p['결혼']);
     p['전도회'] = mission;
     var farm = str(it, '목장');
     p['목장'] = farm.slice(0, 40);
@@ -266,10 +270,6 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
     p['신급'] = grade;
     p['관계'] = str(it, '관계').slice(0, 20);
     p['인도자'] = str(it, '인도자').slice(0, 40);
-    var mar = str(it, '결혼').replace(/\s/g, '');
-    if (/^(기혼|결혼|O|Y|예)$/i.test(mar)) mar = '기혼'; else if (/^(미혼|X|N|아니오)$/i.test(mar)) mar = '미혼';
-    if (mar && ['기혼', '미혼'].indexOf(mar) < 0) { errors[r] = '결혼은 기혼 또는 미혼으로 적어 주세요.'; return; }
-    p['결혼'] = mar;
     p['비고'] = str(it, '비고').slice(0, 1000);
     p._head = /^[oO○◯vV✓✔]$|^예$|^Y$/i.test(str(it, '신앙세대주'));
     var key2 = p['이름'] + '|' + p['연생'];
@@ -753,7 +753,7 @@ function registerNewcomers(token, payload) {
       if (!o['등록일']) o['등록일'] = safe_(common['등록일'] || today_(), 20);
       if (!o['인도자'] && common['인도자']) o['인도자'] = safe_(common['인도자'], 40);
       if (!o['관계']) o['관계'] = members.length === 1 && !existingFamily ? '본인' : '';
-      if (!o['전도회']) o['전도회'] = autoMission_(o['성별'], o['연생']);
+      if (!o['전도회']) o['전도회'] = autoMission_(o['성별'], o['연생'], o['결혼']);
       o['수정일시'] = now_();
       o['수정코드'] = ROLE_LABEL[by_(roles, 'newEdit')];
       appendObj_(sh, o);
@@ -1137,23 +1137,32 @@ var MISSION_AGES = {
   '남': [[25, 40, [1]], [41, 45, [2]], [46, 54, [3]], [55, 62, [4]], [63, 67, [5]], [68, 72, [6]], [73, 81, [7]], [82, 999, [8]]]
 };
 var MISSION_MAX = { '남': 8, '여': 13 };
-var YOUTH = ['청년1부', '청년2부'];   // 전도회 대신 고를 수 있는 청년부
+var YOUTH = ['청년1부', '청년2부'];
 function validMission_(m) {
   if (YOUTH.indexOf(m) >= 0) return true;
   var mm = /^(\d{1,2})(남|여)전도회$/.exec(m);
   return !!mm && +mm[1] >= 1 && +mm[1] <= MISSION_MAX[mm[2]];
 }
-function missionRule(gender, birth, year) {
+var YOUTH_AGES = [[20, 27, '청년1부'], [28, 38, '청년2부']];
+// 나이로 갈 곳 정하기. 청년부와 전도회 나이가 겹치면(25~38세) 결혼으로: 미혼 → 청년부, 기혼 → 전도회, 비어 있으면 고르기.
+function missionRule(gender, birth, year, married) {
   birth = String(birth || '').trim();
   if (!/^\d{4}$/.test(birth) || !MISSION_AGES[gender]) return { missing: true, list: [] };
   var age = Number(year) - Number(birth) + 1;
   var hit = MISSION_AGES[gender].filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
-  if (!hit) return { age: age, list: [] };
-  return { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) };
+  var yh = YOUTH_AGES.filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
+  var mis = hit ? { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) } : null;
+  var yo = yh ? { age: age, from: yh[0], to: yh[1], list: [yh[2]], youth: true } : null;
+  if (mis && yo) {
+    if (married === '기혼') { mis.byMarried = true; return mis; }
+    if (married === '미혼') { yo.byMarried = true; return yo; }
+    return { age: age, list: yo.list.concat(mis.list), overlap: true };
+  }
+  return yo || mis || { age: age, list: [] };
 }
 
-function autoMission_(gender, birth) {
-  var r = missionRule(gender, birth, Utilities.formatDate(new Date(), TZ, 'yyyy'));
+function autoMission_(gender, birth, married) {
+  var r = missionRule(gender, birth, Utilities.formatDate(new Date(), TZ, 'yyyy'), married);
   return r.list.length === 1 ? r.list[0] : '';
 }
 
@@ -1163,7 +1172,7 @@ function fillMissions_() {
   if (!sh || sh.getLastRow() < 2) return;
   readRows_(SHEET_NEW).forEach(function (r) {
     if (r['전도회']) return;
-    var m = autoMission_(r['성별'], r['연생']);
+    var m = autoMission_(r['성별'], r['연생'], r['결혼']);
     if (m) writeRow_(sh, findRow_(sh, r['ID']), { '전도회': m });
   });
 }
