@@ -121,7 +121,7 @@ var BULK_NOTES = {
   '성별': '남 또는 여',
   '연생': '1978 처럼 네 자리',
   '등록일': '2026-10-13 처럼 적어요. 비워 두면 오늘 날짜가 들어가요.',
-  '전도회': '비워 두면 나이로 자동 편성돼요(청년1부 20~27세, 청년2부 28~38세, 겹치는 나이는 결혼 칸으로: 미혼 → 청년부, 기혼 → 전도회). 4여전도회 또는 숫자 4만 적어도 돼요.',
+  '전도회': '비워 두면 나이로 자동 편성돼요(영아부 ~4세, 유치부 5~7세, 유초등부 8~13세, 청소년부 14~19세, 청년1부 20~27세, 청년2부 28~38세, 겹치는 나이는 결혼 칸으로: 미혼 → 청년부, 기혼 → 전도회). 4여전도회 또는 숫자 4만 적어도 돼요.',
   '결혼': '기혼 또는 미혼',
   '비고': '참고할 내용을 자유롭게 적어요.',
   '목장': '연결된 목장 이름. 비워 두면 미연결이에요.',
@@ -258,8 +258,8 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
       if (!gender) { errors[r] = '전도회를 숫자만 적었다면 성별도 적어 주세요.'; return; }
       mission = mission + gender + '전도회';
     }
-    if (/^청년[12]부?$/.test(mission)) mission = mission.replace(/부?$/, '부');
-    if (mission && !validMission_(mission)) { errors[r] = '전도회는 1~8남전도회, 1~13여전도회, 청년1부, 청년2부 중에서 적어 주세요.'; return; }
+    if (/^(청년[12]|영아|유치|유초등|청소년)부?$/.test(mission)) mission = mission.replace(/부?$/, '부');
+    if (mission && !validMission_(mission)) { errors[r] = '전도회는 1~8남전도회, 1~13여전도회, 영아부 · 유치부 · 유초등부 · 청소년부 · 청년1부 · 청년2부 중에서 적어 주세요.'; return; }
     if (!mission) mission = autoMission_(gender, p['연생'], p['결혼']);
     p['전도회'] = mission;
     var farm = str(it, '목장');
@@ -1139,20 +1139,28 @@ var MISSION_AGES = {
 var MISSION_MAX = { '남': 8, '여': 13 };
 var YOUTH = ['청년1부', '청년2부'];
 function validMission_(m) {
-  if (YOUTH.indexOf(m) >= 0) return true;
+  if (isDept(m)) return true;
   var mm = /^(\d{1,2})(남|여)전도회$/.exec(m);
   return !!mm && +mm[1] >= 1 && +mm[1] <= MISSION_MAX[mm[2]];
 }
+var KIDS_AGES = [[0, 4, '영아부'], [5, 7, '유치부'], [8, 13, '유초등부'], [14, 19, '청소년부']];
+var KIDS = KIDS_AGES.map(function (r) { return r[2]; });
 var YOUTH_AGES = [[20, 27, '청년1부'], [28, 38, '청년2부']];
-// 나이로 갈 곳 정하기. 청년부와 전도회 나이가 겹치면(25~38세) 결혼으로: 미혼 → 청년부, 기혼 → 전도회, 비어 있으면 고르기.
+function isDept(m) { return KIDS.indexOf(m) >= 0 || YOUTH.indexOf(m) >= 0; }   // 전도회가 아닌 부서
+// 나이로 갈 곳 정하기. 0~19세는 교회학교 부서(성별 없어도 돼요). 청년부와 전도회 나이가 겹치면(25~38세) 결혼으로:
+// 미혼 → 청년부, 기혼 → 전도회, 비어 있으면 고르기.
 function missionRule(gender, birth, year, married) {
   birth = String(birth || '').trim();
-  if (!/^\d{4}$/.test(birth) || !MISSION_AGES[gender]) return { missing: true, list: [] };
+  if (!/^\d{4}$/.test(birth)) return { missing: true, list: [] };
   var age = Number(year) - Number(birth) + 1;
-  var hit = MISSION_AGES[gender].filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
-  var yh = YOUTH_AGES.filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
+  var inR = function (r) { return age >= r[0] && age <= r[1]; };
+  var kh = KIDS_AGES.filter(inR)[0];
+  if (kh) return { age: age, from: kh[0], to: kh[1], list: [kh[2]], dept: true };
+  var yh = YOUTH_AGES.filter(inR)[0];
+  var yo = yh ? { age: age, from: yh[0], to: yh[1], list: [yh[2]], youth: true, dept: true } : null;
+  if (!MISSION_AGES[gender]) return yo && age < 25 ? yo : { missing: true, list: [] };
+  var hit = MISSION_AGES[gender].filter(inR)[0];
   var mis = hit ? { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) } : null;
-  var yo = yh ? { age: age, from: yh[0], to: yh[1], list: [yh[2]], youth: true } : null;
   if (mis && yo) {
     if (married === '기혼') { mis.byMarried = true; return mis; }
     if (married === '미혼') { yo.byMarried = true; return yo; }

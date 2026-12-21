@@ -360,7 +360,7 @@ function findNew(id) { return newcomers().filter(function (p) { return p.ID === 
 function findPat(id) { return patients().filter(function (p) { return p.ID === id; })[0]; }
 function eduCount(p) { return EDU.filter(function (k) { return p[k]; }).length; }
 function missions(gender) {
-  var n = MISSION_MAX[gender] || 0, out = YOUTH.slice();
+  var n = MISSION_MAX[gender] || 0, out = KIDS.concat(YOUTH);
   for (var i = 1; i <= n; i++) out.push(i + gender + '전도회');
   return out;
 }
@@ -388,16 +388,24 @@ var MISSION_AGES = {
 };
 var MISSION_MAX = { '남': 8, '여': 13 };
 var YOUTH = ['청년1부', '청년2부'];   // 전도회 대신 고를 수 있는 청년부
+var KIDS_AGES = [[0, 4, '영아부'], [5, 7, '유치부'], [8, 13, '유초등부'], [14, 19, '청소년부']];
+var KIDS = KIDS_AGES.map(function (r) { return r[2]; });
 var YOUTH_AGES = [[20, 27, '청년1부'], [28, 38, '청년2부']];
-// 나이로 갈 곳 정하기. 청년부와 전도회 나이가 겹치면(25~38세) 결혼으로: 미혼 → 청년부, 기혼 → 전도회, 비어 있으면 고르기.
+function isDept(m) { return KIDS.indexOf(m) >= 0 || YOUTH.indexOf(m) >= 0; }   // 전도회가 아닌 부서
+// 나이로 갈 곳 정하기. 0~19세는 교회학교 부서(성별 없어도 돼요). 청년부와 전도회 나이가 겹치면(25~38세) 결혼으로:
+// 미혼 → 청년부, 기혼 → 전도회, 비어 있으면 고르기.
 function missionRule(gender, birth, year, married) {
   birth = String(birth || '').trim();
-  if (!/^\d{4}$/.test(birth) || !MISSION_AGES[gender]) return { missing: true, list: [] };
+  if (!/^\d{4}$/.test(birth)) return { missing: true, list: [] };
   var age = Number(year) - Number(birth) + 1;
-  var hit = MISSION_AGES[gender].filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
-  var yh = YOUTH_AGES.filter(function (r) { return age >= r[0] && age <= r[1]; })[0];
+  var inR = function (r) { return age >= r[0] && age <= r[1]; };
+  var kh = KIDS_AGES.filter(inR)[0];
+  if (kh) return { age: age, from: kh[0], to: kh[1], list: [kh[2]], dept: true };
+  var yh = YOUTH_AGES.filter(inR)[0];
+  var yo = yh ? { age: age, from: yh[0], to: yh[1], list: [yh[2]], youth: true, dept: true } : null;
+  if (!MISSION_AGES[gender]) return yo && age < 25 ? yo : { missing: true, list: [] };
+  var hit = MISSION_AGES[gender].filter(inR)[0];
   var mis = hit ? { age: age, from: hit[0], to: hit[1], list: hit[2].map(function (n) { return n + gender + '전도회'; }) } : null;
-  var yo = yh ? { age: age, from: yh[0], to: yh[1], list: [yh[2]], youth: true } : null;
   if (mis && yo) {
     if (married === '기혼') { mis.byMarried = true; return mis; }
     if (married === '미혼') { yo.byMarried = true; return yo; }
@@ -415,7 +423,7 @@ function misUnlinked(p) { return (!!p['전도회'] || misRule(p).list.length > 0
 function misChip(p) {
   if (misNeedsChoice(p)) return '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (misRule(p).overlap ? '청년부 · 전도회 고르기' : '전도회 고르기') + '</span>';
   if (!p['전도회']) return '';
-  return p['전도회연결'] === 'Y' ? '<span class="chip green" style="font-size:11px;padding:2px 8px">' + esc(p['전도회']) + ' 연결</span>' : '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (YOUTH.indexOf(p['전도회']) >= 0 ? '청년부' : '전도회') + ' 미연결</span>';
+  return p['전도회연결'] === 'Y' ? '<span class="chip green" style="font-size:11px;padding:2px 8px">' + esc(p['전도회']) + ' 연결</span>' : '<span class="chip amber" style="font-size:11px;padding:2px 8px">' + (isDept(p['전도회']) ? esc(p['전도회']) : '전도회') + ' 미연결</span>';
 }
 function misRecalc(d) {
   if (d.__misManual) return;
@@ -426,17 +434,17 @@ function missionBlock(d) {
   var r = misRule(d), v = d['전도회'] || '', ch = misChoices(d);
   if (d.__misManual === undefined) d.__misManual = !!v && ch.indexOf(v) < 0;
   var who = esc([d['이름'], d['성별'], birthLabel(d['연생'])].filter(String).join(' · '));
-  var h = '<div class="mis" id="misBlock"><span class="field" style="gap:0">전도회 · 청년부</span>';
+  var h = '<div class="mis" id="misBlock"><span class="field" style="gap:0">전도회 · 부서</span>';
   if (d.__misManual) {
-    h += selectField('직접 고른 전도회 · 청년부', '전도회', missions(d['성별']), v, '선택') +
+    h += selectField('직접 고른 전도회 · 부서', '전도회', missions(d['성별']), v, '선택') +
       (ch.length ? '<button type="button" class="linkbtn mis-link" data-act="misAuto">자동 편성으로 되돌리기</button>' : '');
   } else if (r.missing) {
     h += '<div class="mis-box"><span class="mis-s">성별과 연생을 넣으면 나이에 맞춰 저절로 정해져요.</span></div>';
   } else if (!ch.length) {
-    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v" style="font-size:17px;color:var(--sub)">해당 없음</span><span class="mis-s">25세부터 전도회에 편성돼요</span></div>' +
+    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v" style="font-size:17px;color:var(--sub)">해당 없음</span><span class="mis-s">연생을 다시 확인해 주세요</span></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">직접 고르기</button>';
   } else if (r.list.length === 1) {
-    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v">' + esc(r.list[0]) + '</span><span class="mis-s">' + (r.youth ? '' : (d['성별'] === '남' ? '남자 ' : '여자 ')) + r.from + (r.to >= 999 ? '세 이상' : '~' + r.to + '세') + (r.byMarried ? ' · ' + d['결혼'] + '이라 ' + (r.youth ? '청년부' : '전도회') : '') + '</span></div>' +
+    h += '<div class="mis-box"><span class="mis-k"><span>자동 편성</span><span>' + who + '</span></span><span class="mis-v">' + esc(r.list[0]) + '</span><span class="mis-s">' + (r.dept ? '' : (d['성별'] === '남' ? '남자 ' : '여자 ')) + r.from + (r.to >= 999 ? '세 이상' : '~' + r.to + '세') + (r.byMarried ? ' · ' + d['결혼'] + '이라 ' + (r.youth ? '청년부' : '전도회') : '') + '</span></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
   } else {
     h += '<div class="mis-box pick"><span class="mis-k"><span style="color:var(--amber-text);font-weight:600">' + (v ? '고른 전도회' : '골라 주세요') + '</span><span>' + who + '</span></span>' +
@@ -444,7 +452,7 @@ function missionBlock(d) {
       '<div class="mis-two" role="group" aria-label="전도회 고르기">' + ch.map(function (x) { return '<button type="button" class="' + (x === v ? 'on' : '') + '" aria-pressed="' + (x === v) + '" data-act="misChoose" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' +
       '<button type="button" class="linkbtn mis-link" data-act="misManual">다른 전도회로 바꾸기</button>';
   }
-  if (v) h += '<label class="check-row">' + (YOUTH.indexOf(v) >= 0 ? '청년부 연결' : '전도회 연결') + '<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:' + (d['전도회연결'] === 'Y' ? 'var(--green-text)' : 'var(--sub)') + '">' + (d['전도회연결'] === 'Y' ? '연결함' : '아직') + '<input type="checkbox" data-ch="misLink"' + (d['전도회연결'] === 'Y' ? ' checked' : '') + '></span></label>';
+  if (v) h += '<label class="check-row">' + (isDept(v) ? esc(v) + ' 연결' : '전도회 연결') + '<span style="display:flex;align-items:center;gap:8px;font-size:13px;color:' + (d['전도회연결'] === 'Y' ? 'var(--green-text)' : 'var(--sub)') + '">' + (d['전도회연결'] === 'Y' ? '연결함' : '아직') + '<input type="checkbox" data-ch="misLink"' + (d['전도회연결'] === 'Y' ? ' checked' : '') + '></span></label>';
   return h + '</div>';
 }
 function personReady(p) { return eduCount(p) === 4 && !!p['수료식'] && p['목장연결'] === 'Y'; }
@@ -1166,7 +1174,7 @@ R.newRegister = function () {
       cards +
       (family ? '<button type="button" class="addbtn" data-act="addMember">' + I.plus + '가족 구성원 추가</button>' : '') +
       '<div class="err" role="alert">' + esc(S.err.form || '') + '</div>' +
-      '<p class="notice">' + (family && !famId ? '목록에는 신앙세대주만 보이고, 누르면 가족이 아래로 펼쳐져요. ' : '') + '교육, 전도회 · 청년부, 목장, 신급은 저장한 뒤 한 사람씩 입력해요.</p>' +
+      '<p class="notice">' + (family && !famId ? '목록에는 신앙세대주만 보이고, 누르면 가족이 아래로 펼쳐져요. ' : '') + '교육, 전도회 · 부서, 목장, 신급은 저장한 뒤 한 사람씩 입력해요.</p>' +
       '<button type="button" class="btn wide" data-act="saveReg">저장</button>' +
     '</div>';
 };
