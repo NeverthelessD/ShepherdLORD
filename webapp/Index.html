@@ -271,7 +271,7 @@ var S = {
   photo: {}, busy: 0, err: {}, memo: null
 };
 var EDU = ['1강', '2강', '3강', '4강'];
-var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결', '결혼', '비고'];
+var NEW_EDITABLE = ['연번', '관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강', '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결', '결혼', '비고'];
 var PAT_EDITABLE = ['이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일', '직분', '최근통화'];
 var GRADES = ['학습', '세례', '입교', '없음'];
 var PREG_EDITABLE = ['이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분'];
@@ -334,10 +334,10 @@ function relTime(t) {
 }
 function pad2(n) { n = String(n || ''); return n.length < 2 ? '0' + n : n; }
 // 연번: 새 방식 2027-01(그해 순번) · 예전 방식 숫자. 정렬용 값은 해 × 10000 + 순번.
-function noParts(p) { var m = /^(\d{4})-(\d+)$/.exec(String(p['연번'] || '')); return m ? [+m[1], +m[2]] : [Number(String(p['등록일'] || '').slice(0, 4)) || 0, Number(p['연번']) || 0]; }
+function noParts(p) { var m = /^(\d{2}|\d{4})-(\d+)$/.exec(String(p['연번'] || '')); return m ? [m[1].length === 2 ? 2000 + +m[1] : +m[1], +m[2]] : [Number(String(p['등록일'] || '').slice(0, 4)) || 0, Number(p['연번']) || 0]; }
 function noKey(p) { var k = noParts(p); return k[0] * 10000 + k[1]; }
-function noText(p) { var v = String(p['연번'] || ''); return /-/.test(v) ? v : pad2(v); }
-function noShort(p) { var v = String(p['연번'] || ''); return /^\d{4}-/.test(v) ? v.slice(2) : pad2(v); }   // 목록 사진 위: 27-01
+function noText(p) { var v = String(p['연번'] || ''); return /^\d{4}-/.test(v) ? v.slice(2) : (/-/.test(v) ? v : pad2(v)); }   // 27-01
+var noShort = noText;
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function canViewNew() { return S.roles.indexOf('newView') >= 0 || S.roles.indexOf('newEdit') >= 0; }
 function canEditNew() { return S.roles.indexOf('newEdit') >= 0; }
@@ -896,7 +896,7 @@ function newView(p) {
   return '<div class="top"><button type="button" class="ibtn" data-act="back" data-to="newList" aria-label="목록으로">' + I.back + '</button><span class="title">새가족 정보</span><span style="width:44px"></span></div>' +
     '<div class="pad stack narrow" style="padding-bottom:20px">' +
       '<div style="display:flex;align-items:center;gap:16px;padding:4px 0 6px">' + photoBlock('new', p, 88, 106, false) +
-        '<div style="display:flex;flex-direction:column;gap:6px"><span class="small" style="font-weight:700;color:var(--green)">연번 ' + esc(noText(p)) + '</span>' +
+        '<div style="display:flex;flex-direction:column;gap:6px"><span class="small" style="font-weight:700;color:var(--green);font-variant-numeric:tabular-nums">' + esc(noText(p)) + '</span>' +
         '<span class="serif" style="font-size:28px">' + esc(p['이름']) + '</span>' +
         '<span class="muted" style="font-size:13px">' + esc([p['성별'], birthLabel(p['연생']), p['신급'] && p['신급'] !== '없음' ? p['신급'] : ''].filter(String).join(' · ')) + '</span>' +
         '<span style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip gray">' + I.eye + '보기 전용</span>' + (p['완료일'] ? '<span class="chip plain" style="background:var(--green);color:var(--on-green)">전체 완료 ' + esc(shortDate(p['완료일'])) + '</span>' : '') + '</span></div></div>' +
@@ -956,7 +956,7 @@ function newEdit(p) {
   return '<div class="top"><button type="button" class="ibtn" data-act="back" data-to="newList" aria-label="목록으로">' + I.back + '</button><span class="title">새가족 정보</span><button type="button" class="btn" data-act="saveNew">저장</button></div>' +
     '<div class="pad stack narrow" style="padding-bottom:24px">' +
       '<div style="display:flex;align-items:center;gap:16px;padding:4px 0 8px">' + photoBlock('new', p, 96, 116, true) +
-        '<div style="display:flex;flex-direction:column;gap:4px"><span class="small" style="font-weight:700;color:var(--green)">연번 ' + esc(noText(p)) + '</span>' +
+        '<div style="display:flex;flex-direction:column;gap:4px"><span class="small" style="font-weight:700;color:var(--green);font-variant-numeric:tabular-nums">' + esc(noText(p)) + '</span>' +
         '<span class="serif" style="font-size:26px">' + esc(p['이름']) + '</span><span class="muted" style="font-size:13px">' + esc(fmtDate(p['등록일'])) + ' 등록</span>' +
         (isHead ? '<span class="chip green" style="align-self:flex-start;margin-top:4px">신앙세대주' + (f && f.all.length > 1 ? ' · 가족 ' + f.all.length + '명' : '') + '</span>' : '') + '</div></div>' +
 
@@ -965,7 +965,7 @@ function newEdit(p) {
         '<button type="button" class="addbtn" style="margin-top:8px;min-height:44px;font-size:14px" data-act="addFamily" data-id="' + esc(f ? f.id : p['가족ID']) + '">' + I.plus + '가족 구성원 추가</button></section>' +
 
       '<section class="card sec"><h2>기본 정보</h2>' +
-        inputField('이름', '이름', d['이름'], 'type="text" maxlength="40" autocomplete="off"') +
+        '<div class="grid2">' + inputField('이름', '이름', d['이름'], 'type="text" maxlength="40" autocomplete="off"') + inputField('번호 (예: 26-63)', '연번', noText(d), 'type="text" maxlength="8" autocomplete="off"') + '</div>' +
         '<div class="grid2"><div class="field">성별' + seg('성별', ['남', '여'], d['성별'], 2, 'gender') + '</div><div class="field">결혼' + seg('결혼', ['기혼', '미혼'], d['결혼'], 2, 'married') + '</div></div>' +
         '<div class="grid2">' + inputField('연생 (예: 1978)', '연생', d['연생'], 'type="text" inputmode="numeric" maxlength="4"') + inputField('등록일', '등록일', d['등록일'], 'type="date"') + '</div>' +
         inputField('인도자', '인도자', d['인도자'], 'type="text" maxlength="40"') +

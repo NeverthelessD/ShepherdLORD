@@ -23,7 +23,7 @@ var PAT_COLS = ['ID', '이름', '성별', '연생', '병명', '병원', '상황'
 var LOG_COLS = ['시간', '구분', '이름', '내용', '코드'];
 
 // 사람이 고칠 수 있는 칸 (나머지는 서버가 관리)
-var NEW_EDITABLE = ['관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강',
+var NEW_EDITABLE = ['연번', '관계', '신앙세대주', '이름', '성별', '연생', '등록일', '인도자', '1강', '2강', '3강', '4강',
   '등록심방', '전도회', '목장연결', '목장', '신급', '수료식', '전도회연결', '결혼', '비고'];
 var PAT_EDITABLE = ['이름', '성별', '연생', '병명', '병원', '상황', '상황메모', '다음진료일', '직분', '최근통화'];
 var PREG_COLS = ['ID', '이름', '연생', '아기성별', '출산예정일', '몇째', '메모', '조리원', '조리원입소', '조리원퇴소', '출산방법', '직분', '수정일시', '수정코드', '메모기록', '완료일'];
@@ -627,12 +627,19 @@ function writeRow_(sh, row, obj) {
   range.setNumberFormat('@').setValues([arr]);
 }
 
-/* 연번: 등록일의 해 + 그해 순번 (2027-01, 2027-02 …). 해가 바뀌면 01부터 다시.
-   예전 숫자 연번(41 등)은 그대로 두고, 그 사람 등록일의 해 번호로 쳐서 이어 매겨요(2026년이면 2026-42부터). */
+/* 연번: 등록일 해의 끝 두 자리 + 그해 순번 (27-01, 27-02 …). 해가 바뀌면 01부터 다시.
+   예전 숫자 연번(41 등)은 그대로 두고, 그 사람 등록일의 해 번호로 쳐서 이어 매겨요(2026년이면 26-42부터). */
 function noParts_(r) {
-  var m = /^(\d{4})-(\d+)$/.exec(String(r['연번'] || ''));
-  if (m) return [Number(m[1]), Number(m[2])];
+  var m = /^(\d{2}|\d{4})-(\d+)$/.exec(String(r['연번'] || ''));
+  if (m) return [m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]), Number(m[2])];
   return [Number(String(r['등록일'] || '').slice(0, 4)) || 0, Number(r['연번']) || 0];
+}
+// 직접 고친 번호 정리: 2026-63 · 26 - 63 · 26-063 → 26-63, 숫자만이면 그대로
+function noNorm_(v) {
+  v = String(v || '').replace(/\s/g, '');
+  var m = /^(\d{2}|\d{4})-(\d{1,4})$/.exec(v);
+  if (m) { var n = Number(m[2]); return m[1].slice(-2) + '-' + (n < 10 ? '0' : '') + n; }
+  return /^\d{1,4}$/.test(v) ? String(Number(v)) : null;
 }
 function noCounter_(rows) {
   var max = {};
@@ -640,7 +647,7 @@ function noCounter_(rows) {
   return function (reg) {
     var y = Number(String(reg || '').slice(0, 4)) || Number(today_().slice(0, 4));
     max[y] = (max[y] || 0) + 1;
-    return y + '-' + (max[y] < 10 ? '0' : '') + max[y];
+    return String(y).slice(-2) + '-' + (max[y] < 10 ? '0' : '') + max[y];
   };
 }
 
@@ -797,6 +804,13 @@ function updateNewcomer(token, id, changes) {
     if (o['이름'] !== undefined && !o['이름'].trim()) throw new Error('이름을 적어 주세요.');
     var rows = readRows_(SHEET_NEW);
     var me = rows.filter(function (r) { return r['ID'] === String(id); })[0];
+    if (o['연번'] !== undefined) {
+      var no = noNorm_(o['연번']);
+      if (!no) throw new Error('번호는 26-63처럼 적어 주세요.');
+      var dup = rows.filter(function (r) { return r['ID'] !== me['ID'] && noNorm_(r['연번']) === no; })[0];
+      if (dup) throw new Error(no + '은 이미 ' + dup['이름'] + '님 번호예요.');
+      if (no === noNorm_(me['연번'])) delete o['연번']; else o['연번'] = no;
+    }
     if (o['신앙세대주'] === 'Y' && me['신앙세대주'] !== 'Y') {
       rows.forEach(function (r) {
         if (r['가족ID'] === me['가족ID'] && r['ID'] !== me['ID'] && r['신앙세대주'] === 'Y') {
