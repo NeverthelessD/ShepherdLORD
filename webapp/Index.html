@@ -58,7 +58,8 @@ button.chip{border:0;min-height:32px}
 .item-main{width:100%;border:0;background:transparent;text-align:left;padding:12px 14px;display:flex;gap:12px;align-items:center}
 .thumb{position:relative;width:48px;height:56px;flex-shrink:0;border-radius:12px;background:var(--green-bg);color:var(--green-text);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .thumb img{width:100%;height:100%;object-fit:cover}
-.thumb .no{position:absolute;left:4px;top:4px;font-size:10px;font-weight:700;padding:1px 5px;border-radius:6px;background:var(--surface);color:var(--sub)}
+.tcol{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0;align-self:flex-start}
+.tcol .no{font-size:11px;font-weight:700;line-height:1.2;color:var(--sub);font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap}
 .edu{display:flex;gap:3px}
 .edu span{width:18px;height:18px;border-radius:5px;font-size:10px;font-weight:500;display:flex;align-items:center;justify-content:center;background:var(--chip);color:var(--sub)}
 .edu span.done{background:var(--green);color:var(--on-green)}
@@ -787,7 +788,7 @@ function newItems() {
     var sub = [p['전도회'] || (misNeedsChoice(p) ? misRule(p).list.map(misShort).join('·') + ' 중 선택 필요' : ''), p['인도자'] ? '인도자 ' + p['인도자'] : ''].filter(String).join(' · ');
     var html = '<div class="item' + (open ? ' open' : '') + '">' +
       '<button type="button" class="item-main" data-act="' + (isFam ? 'toggleFam' : 'openNew') + '" data-id="' + esc(isFam ? f.id : p.ID) + '"' + (isFam ? ' aria-expanded="' + open + '"' : '') + '>' +
-        '<span class="thumb">' + thumb + '<span class="no">' + esc(noShort(p)) + '</span></span>' +
+        '<span class="tcol"><span class="thumb">' + thumb + '</span><span class="no">' + esc(noShort(p)) + '</span></span>' +
         '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">' +
           '<span class="row-between"><span style="font-size:16px;font-weight:700">' + esc(p['이름']) + ' <span class="muted" style="font-size:13px;font-weight:400">' + esc(meta) + '</span></span><span class="muted small" style="white-space:nowrap">' + esc(shortDate(p['등록일'])) + '</span></span>' +
           (sub ? '<span class="muted small">' + esc(sub) + '</span>' : '') +
