@@ -303,7 +303,7 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
   lock.waitLock(30000);
   try {
     var sh = sheet_(SHEET_NEW);
-    var maxNo = readRows_(SHEET_NEW).reduce(function (m, r) { return Math.max(m, Number(r['연번']) || 0); }, 0);
+    var nextNo = noCounter_(readRows_(SHEET_NEW));
     order.forEach(function (k) {
       var ms = groups[k].filter(function (p) { return !errors[p._row]; });
       if (!ms.length) return;
@@ -314,12 +314,12 @@ function bulkProcess_(items, dryRun, codeLabel, logCode) {
         var o = {};
         Object.keys(p).forEach(function (key) { if (key.charAt(0) !== '_') o[key] = safe_(p[key], key === '비고' ? 1000 : 200); });
         o['ID'] = ids[i];
-        o['연번'] = String(++maxNo);
         o['가족ID'] = ids[hi];
         o['신앙세대주'] = i === hi ? 'Y' : 'N';
         if (!o['관계'] && ms.length === 1) o['관계'] = '본인';
         if (i !== hi && !o['인도자']) o['인도자'] = safe_(ms[hi]['인도자'] || '', 40);
         if (i !== hi && p._regBlank) o['등록일'] = ms[hi]['등록일'];
+        o['연번'] = nextNo(o['등록일']);
         o['수정일시'] = now_();
         o['수정코드'] = codeLabel;
         appendObj_(sh, o);
@@ -627,6 +627,23 @@ function writeRow_(sh, row, obj) {
   range.setNumberFormat('@').setValues([arr]);
 }
 
+/* 연번: 등록일의 해 + 그해 순번 (2027-01, 2027-02 …). 해가 바뀌면 01부터 다시.
+   예전 숫자 연번(41 등)은 그대로 두고, 그 사람 등록일의 해 번호로 쳐서 이어 매겨요(2026년이면 2026-42부터). */
+function noParts_(r) {
+  var m = /^(\d{4})-(\d+)$/.exec(String(r['연번'] || ''));
+  if (m) return [Number(m[1]), Number(m[2])];
+  return [Number(String(r['등록일'] || '').slice(0, 4)) || 0, Number(r['연번']) || 0];
+}
+function noCounter_(rows) {
+  var max = {};
+  rows.forEach(function (r) { var k = noParts_(r); if (k[0]) max[k[0]] = Math.max(max[k[0]] || 0, k[1]); });
+  return function (reg) {
+    var y = Number(String(reg || '').slice(0, 4)) || Number(today_().slice(0, 4));
+    max[y] = (max[y] || 0) + 1;
+    return y + '-' + (max[y] < 10 ? '0' : '') + max[y];
+  };
+}
+
 function appendObj_(sh, obj) {
   var row = Math.max(sh.getLastRow(), 1) + 1;
   if (row > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 20);
@@ -730,7 +747,7 @@ function registerNewcomers(token, payload) {
   try {
     var sh = sheet_(SHEET_NEW);
     var rows = readRows_(SHEET_NEW);
-    var maxNo = rows.reduce(function (m, r) { return Math.max(m, Number(r['연번']) || 0); }, 0);
+    var nextNo = noCounter_(rows);
     var familyId = payload.familyId ? String(payload.familyId) : '';
     var existingFamily = familyId && rows.some(function (r) { return r['가족ID'] === familyId; });
     if (familyId && !existingFamily) familyId = '';
@@ -747,10 +764,10 @@ function registerNewcomers(token, payload) {
     members.forEach(function (m, i) {
       var o = pickNew_(m);
       o['ID'] = ids[i];
-      o['연번'] = String(maxNo + i + 1);
       o['가족ID'] = familyId;
       o['신앙세대주'] = (i === headIndex) ? 'Y' : 'N';
       if (!o['등록일']) o['등록일'] = safe_(common['등록일'] || today_(), 20);
+      o['연번'] = nextNo(o['등록일']);
       if (!o['인도자'] && common['인도자']) o['인도자'] = safe_(common['인도자'], 40);
       if (!o['관계']) o['관계'] = members.length === 1 && !existingFamily ? '본인' : '';
       if (!o['전도회']) o['전도회'] = autoMission_(o['성별'], o['연생'], o['결혼']);
